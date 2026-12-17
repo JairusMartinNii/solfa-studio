@@ -48,7 +48,7 @@ test('every licence opened from the terms dialog is served and cached offline',a
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   try{
     for(const path of paths){
-      const response=await fetch(`http://127.0.0.1:${server.address().port}${path}`);
+      const response=await fetch(`http://127.0.0.1:${server.address().port}/${path}`);
       assert.equal(response.status,200,path);
       assert.match(response.headers.get('content-type'),/text\/plain/);
       assert.match(await response.text(),/license/i);

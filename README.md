@@ -87,6 +87,10 @@ homr is run as a separate process and is licensed under AGPL-3.0. Its maintainer
 
 JPEG/PNG images and PDFs up to 5 MB. The image viewer checks 16 MP. The practice editor supports up to 128 notes/rests and meters 2/4, 3/4, 4/4 or 6/8. Homr can misread low-quality, handwritten or dense scores; every result remains a proposal. The staff view is a lightweight engraver and isn’t a full notation engine.
 
+## Web version (iPhone)
+
+`npm.cmd run build:web` writes the static site to `dist-web/`. It is the same `public/` folder, marked `data-host="web"`: it opens MusicXML files and has no score reader yet. It is published as the `gh-pages` branch of the public repository and served by GitHub Pages at https://jairusmartinnii.github.io/solfa-studio/. Only these static files are hosted; never host `server.mjs`. Addresses inside `public/` must stay relative, because the site lives under `/solfa-studio/`.
+
 ## Releasing an update
 
 Both installed apps check the GitHub repository named in `public/updates.js` (`REPO`) when they start online. Nothing is downloaded until the user asks. Windows downloads and installs inside the app; Android opens the APK download and the user approves the install. The web version updates itself.

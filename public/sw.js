@@ -1,5 +1,5 @@
-const CACHE = 'solfa-shell-v42';
-const ASSETS = ['/', '/index.html', '/style.css', '/app.js', '/music.js', '/engraving.js', '/updates.js', '/manifest.webmanifest', '/icon-1024.png', '/favicon.png', '/solfa-logo.png', '/splash.mp4', '/fonts/outfit-latin.woff2', '/fonts/inter-latin.woff2', '/licenses/AGPL-3.0.txt', '/licenses/Apache-2.0.txt', '/fonts/OFL-Inter.txt', '/fonts/OFL-Outfit.txt', '/vendor/pdfjs/pdf.mjs', '/vendor/pdfjs/pdf.worker.mjs'];
+const CACHE = 'solfa-shell-v43';
+const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'music.js', 'engraving.js', 'updates.js', 'mxl.js', 'manifest.webmanifest', 'icon-1024.png', 'favicon.png', 'solfa-logo.png', 'splash.mp4', 'fonts/outfit-latin.woff2', 'fonts/inter-latin.woff2', 'licenses/AGPL-3.0.txt', 'licenses/Apache-2.0.txt', 'fonts/OFL-Inter.txt', 'fonts/OFL-Outfit.txt', 'vendor/pdfjs/pdf.mjs', 'vendor/pdfjs/pdf.worker.mjs'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
@@ -7,7 +7,7 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))));
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('solfa-shell-') && key !== CACHE).map(key => caches.delete(key)))));
   self.clients.claim();
 });
 
@@ -25,6 +25,6 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE).then(cache => cache.put(event.request, copy));
       }
       return response;
-    }).catch(() => caches.match(event.request).then(hit => hit || (event.request.mode === 'navigate' ? caches.match('/index.html') : undefined)))
+    }).catch(() => caches.match(event.request).then(hit => hit || (event.request.mode === 'navigate' ? caches.match('index.html') : undefined)))
   );
 });

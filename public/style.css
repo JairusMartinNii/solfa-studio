@@ -1114,8 +1114,8 @@ html body .repeat-handle{cursor:grab;touch-action:none}
 /* Typography: Outfit (geometric, echoes the logo) for headings and display numbers; Inter for body and controls.
    Both are bundled (SIL OFL 1.1, public/fonts) so desktop, offline and Android render the same. Latin subset; other
    characters such as the flat and sharp signs fall back to the system font. */
-@font-face{font-family:'Outfit';src:url(/fonts/outfit-latin.woff2) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
-@font-face{font-family:'Inter';src:url(/fonts/inter-latin.woff2) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:'Outfit';src:url(fonts/outfit-latin.woff2) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:'Inter';src:url(fonts/inter-latin.woff2) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
 :root{--font-body:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;--font-display:'Outfit','Inter',system-ui,'Segoe UI',Roboto,Arial,sans-serif}
 html body{font-family:var(--font-body);font-feature-settings:'cv11','ss01';-webkit-font-smoothing:antialiased}
 html body h1,html body h2,html body h3,html body .reader-heading,html body .score-title h3,html body .selected-note strong,
@@ -1567,3 +1567,14 @@ html body .update-actions button,html body .update-link:not([hidden]){display:in
 html body .update-actions [hidden]{display:none!important}
 html body .update-link{background:var(--polish-ink);color:#fff;text-decoration:none}
 html body .update-status{display:block}
+/* Hosted web version: MusicXML only, so the photo controls and the reader make way. */
+html[data-host=web] #dropzone,html[data-host=web] #take-photo,html[data-host=web] .open-actions .file-button,html[data-host=web] .analysis-controls{display:none!important}
+html body .web-info:not([hidden]){display:flex;flex-direction:column;gap:6px;padding:0}
+html body .web-info .reader-heading{margin:0;font:600 17px var(--font-display);color:var(--polish-ink)}
+html body .web-info p{margin:0 0 12px;font-size:14px;line-height:1.55;color:var(--polish-muted)}
+html body .web-info a{color:var(--polish-ink);text-underline-offset:3px}
+/* Installed on an iPhone the page runs edge to edge: stay clear of the notch. */
+html[data-host=web] body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+html[data-host=web] .open-terms{padding-bottom:env(safe-area-inset-bottom,0px)}
+/* Safari on iPhone zooms the page when a field with text under 16px is tapped. */
+@supports(-webkit-touch-callout:none){html body :is(input,select,textarea){font-size:16px!important}}

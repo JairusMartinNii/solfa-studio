@@ -9,6 +9,7 @@ artifacts/
 .desktop-build/
 dist-desktop/
 dist-release/
+dist-web/
 *.p12
 *.jks
 *.keystore

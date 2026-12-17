@@ -1,5 +1,6 @@
 import {TONICS,DYNAMIC_MARKS,fluteFingering,clarinetFingering,woodwindChart,playbackMeasures,barLabel,jumpProblem,JUMP_TYPES,isTriplet,writtenBeats,TRIPLET_BEATS,canonicalBeats,INSTRUMENTS,validateScore,parseMelody,pitchMidi,solfa,measureInfo,multipleMeasureRests,brassPartials,brassFingering,instrumentReference,repeatSectionsFromMeasureMarkers,scoreToMusicXml,dynamicVelocity,stepPitch,dragPitch,pickTitle,titleFromFilename,withWorkTitle,scalePitches,scaleStartOctaves,detectPitch,frequencyToNote,midiToPitch,keyPrefersFlats,saxFingering,LEGACY_INSTRUMENTS,normalizeRepeatSection,melodyText,measureAt,measureStarts} from './music.js';
 import {startUpdates} from './updates.js';
+import {readMusicXmlFile} from './mxl.js';
 import {engrave} from './engraving.js';
 const $=id=>document.getElementById(id);
 // Restarts a one-shot CSS animation (see the "UI motion" layer in style.css).
@@ -295,7 +296,11 @@ function showModelProgress(progress){
   $('model-progress-label').textContent=totalMb?`${stage} · ${completedMb} of ${totalMb} MB`:total?`${stage} · ${completed} of ${total}`:stage;
   bar.setAttribute('aria-valuetext',`${percent}%`);
 }
-async function readyAudio(){audio ||= new AudioContext();await audio.resume();}
+async function readyAudio(){
+  // iPhone: without this, the ring/silent switch also mutes playback. The tuner asks for recording as well.
+  if(navigator.audioSession)try{navigator.audioSession.type=tuner.starting||tuner.stream?'play-and-record':'playback';}catch{}
+  audio ||= new AudioContext();await audio.resume();
+}
 function dynamicLevelForNote(index){
   let at=0;for(let i=0;i<index;i++)at+=score.notes[i].beats;
   const active=(score.dynamics||[]).filter(event=>event.at<=at+1e-8).at(-1);
@@ -374,15 +379,31 @@ function restore(){
     tell(`Restored “${score.title}” from your last session.`);
   }catch{try{localStorage.removeItem(STORE_KEY);}catch{}}
 }
+const isIos=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+// iPhones grey out file types they do not know, MusicXML included, so let every file be chosen there.
+if(isIos)$('musicxml-file').removeAttribute('accept');
+// The hosted web version (scripts/build-web.mjs) has no score reader yet: it opens MusicXML only.
+const isWeb=document.documentElement.dataset.host==='web';
+function setUpWebVersion(){
+  for(const id of ['web-dropzone','web-info','try-example'])$(id).hidden=false;
+  $('install-hint').hidden=!isIos||navigator.standalone===true;
+  document.querySelector('.open-lede').textContent="A MusicXML file of one instrument part. It's read on this device and never sent anywhere.";
+  document.querySelector('.help-steps span').textContent='Choose a MusicXML file, or tap Try an example.';
+  document.querySelector('#score-empty p').textContent='Choose a MusicXML file.';
+  // Beethoven's public-domain melody, typed in as notes.
+  $('try-example').onclick=()=>acceptImported({value:{title:'Ode to Joy (example)',tonic:'C',mode:'major',meter:'4/4',clef:'treble',instrument:'concert pitch',
+    notes:parseMelody('E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 E4:1.5 D4:0.5 D4:2 E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 D4:1.5 C4:0.5 C4:2')}},'Example');
+}
 const isNativeAndroid=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.getPlatform?.()==='android';
 if(isNativeAndroid){
   nativeHomr=window.Capacitor?.Plugins?.HomrNative;
   if(nativeHomr)nativeHomr.getStatus().then(status=>{nativePipelineAvailable=Boolean(status.available);nativeModelsReady=Boolean(status.modelsReady);localOmrAvailable=nativePipelineAvailable&&nativeModelsReady;$('local-omr-status').textContent=status.message||(nativeModelsReady?'Ready to transcribe offline.':'Download models to enable transcription.');updateButtons();}).catch(error=>{$('local-omr-status').textContent=`Could not check transcription: ${error.message||'unknown error'}`;nativePipelineAvailable=false;updateButtons();});
   else{$('local-omr-status').textContent='Transcription unavailable. Import MusicXML instead.';updateButtons();}
 }
+else if(isWeb)setUpWebVersion();
 else fetch('/api/local-omr/status').then(r=>r.json()).then(status=>{localOmrAvailable=Boolean(status.available);$('local-omr-status').textContent=status.message;updateButtons();}).catch(()=>{$('local-omr-status').textContent='Could not check transcription setup.';});
 startUpdates({isNativeAndroid,nativePlugin:window.Capacitor?.Plugins?.HomrNative});
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 // Guess the part's instrument from its name. Low brass use the clef: treble-clef parts are brass-band
 // transposing parts, bass-clef parts are concert pitch. Unknown or removed instruments fall back to concert pitch.
 function inferInstrumentId(name,clef='treble'){
@@ -446,8 +467,8 @@ async function readPdfTitle(page,viewport){
   return pickTitle(lines.filter(line=>line.y<viewport.height*.3),viewport.width);
 }
 async function preparePdfPagesForHomr(dataUrl,enhance=true){
-  const pdfjs=await import('/vendor/pdfjs/pdf.mjs');
-  pdfjs.GlobalWorkerOptions.workerSrc='/vendor/pdfjs/pdf.worker.mjs';
+  const pdfjs=await import('./vendor/pdfjs/pdf.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdfjs/pdf.worker.mjs',import.meta.url).href;
   const encoded=dataUrl.slice(dataUrl.indexOf(',')+1),binary=atob(encoded),sourceBytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)sourceBytes[i]=binary.charCodeAt(i);
   const source=await pdfjs.getDocument({data:sourceBytes,useSystemFonts:true}).promise;
   if(source.numPages>8)throw new Error('This PDF has more than 8 pages. Save the relevant pages as a smaller PDF and try again.');
@@ -614,7 +635,7 @@ $('download-homr-models').onclick=async()=>{
   }catch(error){$('local-omr-status').textContent=`Download failed: ${error.message||'unknown error'}`;tellSource($('local-omr-status').textContent,true);}
   finally{if(progressTimer)clearInterval(progressTimer);nativeModelDownload=false;$('download-homr-models').textContent='Download models · 61 MB';updateButtons();}
 };
-$('musicxml-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;sourceMusicXml=null;sourceMusicXmlFilename='';updateButtons();try{if(file.size>5_000_000)throw new Error('Choose a MusicXML file under 5 MB.');const xml=await file.text();loadMusicXml(xml,'MusicXML',file.name);}catch(error){tellSource(error.message,true);}finally{e.target.value='';}};
+$('musicxml-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;sourceMusicXml=null;sourceMusicXmlFilename='';updateButtons();try{if(file.size>5_000_000)throw new Error('Choose a MusicXML file under 5 MB.');const xml=await readMusicXmlFile(file);loadMusicXml(xml,'MusicXML',file.name);}catch(error){tellSource(error.message,true);}finally{e.target.value='';}};
 function loadMusicXml(xml,label,filename=''){
   sourceMusicXml=typeof xml==='string'&&xml.length?xml:null;
   sourceMusicXmlFilename=filename||$('source-name').textContent||'solfa-studio-transcription';
@@ -1279,7 +1300,7 @@ async function startTuner(){
     return;
   }
   if(playing)stop();stopTrainer();
-  $('tuner-toggle').disabled=true;
+  $('tuner-toggle').disabled=true;tuner.starting=true;
   try{
     await readyAudio();
     const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -1294,8 +1315,8 @@ async function startTuner(){
     $('tuner-toggle').textContent='Stop listening';
   }catch(error){
     stopTuner();
-    tunerMessage(error?.name==='NotAllowedError'?'Microphone access was blocked. Allow the microphone for Solfa Studio in the browser\'s site settings, or in Android Settings › Apps › Solfa Studio › Permissions, then try again.':error?.name==='NotFoundError'?'No microphone was found.':`The microphone could not start: ${error?.message||'unknown error'}.`);
-  }finally{$('tuner-toggle').disabled=false;}
+    tunerMessage(error?.name==='NotAllowedError'&&isIos?'Microphone access was blocked. Close and reopen Solfa Studio, tap Start listening, then tap Allow. If it does not ask, check Settings › Apps › Safari › Microphone.':error?.name==='NotAllowedError'?'Microphone access was blocked. Allow the microphone for Solfa Studio in the browser\'s site settings, or in Android Settings › Apps › Solfa Studio › Permissions, then try again.':error?.name==='NotFoundError'?'No microphone was found.':`The microphone could not start: ${error?.message||'unknown error'}.`);
+  }finally{tuner.starting=false;$('tuner-toggle').disabled=false;}
 }
 function stopTuner(){
   clearInterval(tuner.timer);tuner.timer=0;

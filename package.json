@@ -17,9 +17,10 @@
     "build:desktop": "node scripts/build-desktop.mjs",
     "setup:android-key": "node scripts/create-android-key.mjs",
     "release": "node scripts/build-release.mjs",
+    "build:web": "node scripts/build-web.mjs",
     "public-copy": "node scripts/make-public-copy.mjs",
     "test": "node --test test/*.test.mjs",
-    "check": "node --check server.mjs && node --check public/app.js && node --check public/music.js && node --check public/engraving.js && node --check public/updates.js && node --check desktop/preload.cjs && node --check scripts/make-public-copy.mjs && node --check scripts/build-release.mjs && node --check scripts/create-android-key.mjs && node --check lib/mxl.mjs && node --check omr-web/worker.js && node --check omr-web/lab.js && node --check scripts/setup-omr-web.mjs && node --check scripts/build-omr-web-python.mjs && node --check scripts/build-desktop.mjs && node --check desktop/main.mjs"
+    "check": "node --check server.mjs && node --check public/app.js && node --check public/music.js && node --check public/engraving.js && node --check public/updates.js && node --check public/mxl.js && node --check scripts/build-web.mjs && node --check desktop/preload.cjs && node --check scripts/make-public-copy.mjs && node --check scripts/build-release.mjs && node --check scripts/create-android-key.mjs && node --check lib/mxl.mjs && node --check omr-web/worker.js && node --check omr-web/lab.js && node --check scripts/setup-omr-web.mjs && node --check scripts/build-omr-web-python.mjs && node --check scripts/build-desktop.mjs && node --check desktop/main.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.5",
