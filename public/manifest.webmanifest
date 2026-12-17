@@ -1,0 +1,14 @@
+{
+  "name": "Solfa Studio",
+  "short_name": "Solfa Studio",
+  "description": "Brass practice workspace: review notes, learn movable solfa, and practice with playback and fingering charts.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f6f4",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "maskable" }
+  ]
+}

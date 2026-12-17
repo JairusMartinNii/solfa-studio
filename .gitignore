@@ -1,0 +1,16 @@
+.env
+node_modules/
+.venv-homr/
+.android-build/
+artifacts/
+*.log
+*.qoder.site
+.omr-web/
+.desktop-build/
+dist-desktop/
+dist-release/
+*.p12
+*.jks
+*.keystore
+signing.properties
+__pycache__/

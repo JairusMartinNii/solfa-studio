@@ -1,0 +1,18 @@
+Solfa Studio for Windows: third-party software
+
+Score reading uses homr 0.7.0 (https://github.com/liebharc/homr), licensed under the GNU Affero
+General Public License v3.0. It runs as a separate program. Its complete Python source is installed
+with this app in resources\reader\Lib\site-packages\homr, and its licence is in
+resources\reader\Lib\site-packages\homr-0.7.0.dist-info\licenses. homr's own files are unchanged.
+resources\app\lib\homr_runner.py starts it, reads the printed title and opens image files.
+That file is provided under the same licence (AGPL-3.0).
+
+The licences of the other Python packages (NumPy, OpenCV, ONNX Runtime, RapidOCR, Shapely and
+others) are in their *.dist-info folders in resources\reader\Lib\site-packages. The Python licence is
+resources\reader\LICENSE.txt. Electron and Chromium licences are beside the app:
+LICENSE.electron.txt and LICENSES.chromium.html.
+
+electron-updater (MIT) checks GitHub for new versions. Its licence is in resources\app\node_modules\electron-updater.
+
+PDF.js (Apache-2.0) displays PDF pages. The Outfit and Inter fonts use the SIL Open Font License 1.1.
+Further attribution is in THIRD-PARTY-NOTICES.md beside this file.
