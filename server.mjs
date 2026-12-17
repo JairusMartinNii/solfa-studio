@@ -8,17 +8,14 @@ import {resolve,join,dirname} from 'node:path';
 import {pickTitle,withWorkTitle} from './public/music.js';
 const root=new URL('./public/',import.meta.url);
 const projectDir=resolve(fileURLToPath(new URL('.',import.meta.url)));
-const assets={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/music.js':'music.js','/engraving.js':'engraving.js','/updates.js':'updates.js','/mxl.js':'mxl.js','/solfa-logo.png':'solfa-logo.png','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest','/icon-1024.png':'icon-1024.png','/favicon.png':'favicon.png','/splash.mp4':'splash.mp4','/fonts/outfit-latin.woff2':'fonts/outfit-latin.woff2','/fonts/inter-latin.woff2':'fonts/inter-latin.woff2','/licenses/AGPL-3.0.txt':'licenses/AGPL-3.0.txt','/licenses/Apache-2.0.txt':'licenses/Apache-2.0.txt','/fonts/OFL-Inter.txt':'fonts/OFL-Inter.txt','/fonts/OFL-Outfit.txt':'fonts/OFL-Outfit.txt','/vendor/pdfjs/pdf.mjs':'vendor/pdfjs/pdf.mjs','/vendor/pdfjs/pdf.worker.mjs':'vendor/pdfjs/pdf.worker.mjs'};
+const assets={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/music.js':'music.js','/engraving.js':'engraving.js','/updates.js':'updates.js','/mxl.js':'mxl.js','/webreader.js':'webreader.js','/solfa-logo.png':'solfa-logo.png','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest','/icon-1024.png':'icon-1024.png','/favicon.png':'favicon.png','/splash.mp4':'splash.mp4','/fonts/outfit-latin.woff2':'fonts/outfit-latin.woff2','/fonts/inter-latin.woff2':'fonts/inter-latin.woff2','/licenses/AGPL-3.0.txt':'licenses/AGPL-3.0.txt','/licenses/Apache-2.0.txt':'licenses/Apache-2.0.txt','/fonts/OFL-Inter.txt':'fonts/OFL-Inter.txt','/fonts/OFL-Outfit.txt':'fonts/OFL-Outfit.txt','/vendor/pdfjs/pdf.mjs':'vendor/pdfjs/pdf.mjs','/vendor/pdfjs/pdf.worker.mjs':'vendor/pdfjs/pdf.worker.mjs'};
 const mime={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',svg:'image/svg+xml',png:'image/png',mp4:'video/mp4',woff2:'font/woff2',json:'application/json; charset=utf-8',webmanifest:'application/manifest+json; charset=utf-8',md:'text/markdown; charset=utf-8',txt:'text/plain; charset=utf-8',wasm:'application/wasm',onnx:'application/octet-stream',tflite:'application/octet-stream',whl:'application/octet-stream',zip:'application/zip',jpeg:'image/jpeg'};
 // Browser score-reader experiment (omr-web/ plus the files fetched into .omr-web/ by
 // npm run setup:omr-web). Served with the same local/LAN-only checks as the app.
 const labFiles={'/omr-lab/':join(projectDir,'omr-web','index.html'),'/omr-lab/lab.js':join(projectDir,'omr-web','lab.js'),'/omr-lab/worker.js':join(projectDir,'omr-web','worker.js'),'/omr-lab/py-bundle.json':join(projectDir,'.omr-web','py-bundle.json'),'/omr-lab/sample.jpeg':join(projectDir,'trombone-score.jpeg')};
 export function labFile(path){
   if(labFiles[path])return labFiles[path];
-  // LiteRT's wasm glue, loaded with importScripts, looks for its .wasm beside the worker.
-  const glue=/^\/omr-lab\/(litert_wasm(?:_compat)?_internal\.wasm)$/.exec(path);
-  if(glue)return join(projectDir,'.omr-web','vendor','litert',glue[1]);
-  const match=/^\/omr-lab\/((?:vendor\/(?:pyodide|litert|ort)|models)\/[A-Za-z0-9_-][A-Za-z0-9._-]*)$/.exec(path);
+  const match=/^\/omr-lab\/((?:vendor\/(?:pyodide|ort)|models)\/[A-Za-z0-9_-][A-Za-z0-9._-]*)$/.exec(path);
   return match?join(projectDir,'.omr-web',...match[1].split('/')):null;
 }
 function serveLab(path,res,json){

@@ -1,6 +1,6 @@
 // Prepares the in-browser score reader experiment (the OMR lab) in .omr-web/.
-// Downloads Pyodide, the Python packages, LiteRT.js, ONNX Runtime Web and the
-// Andromr v1.0 models; checks every file against a pinned SHA-256; and builds a
+// Downloads Pyodide, the Python packages, ONNX Runtime Web and homr's models
+// (CC BY-SA 4.0, by the homr contributors, https://github.com/liebharc/homr); checks every file against a pinned SHA-256; and builds a
 // web copy of the Android reader's Python code (see build-omr-web-python.mjs).
 // Nothing here is served publicly: server.mjs only serves it on 127.0.0.1 or a
 // private LAN address, like the rest of the prototype.
@@ -15,7 +15,7 @@ const project=join(dirname(fileURLToPath(import.meta.url)),'..');
 const out=join(project,'.omr-web');
 const PYODIDE='https://cdn.jsdelivr.net/pyodide/v0.28.3/full/';
 const NPM='https://cdn.jsdelivr.net/npm/';
-const MODELS='https://github.com/aicelen/Andromr/releases/download/v1.0/';
+const MODELS='https://github.com/liebharc/homr/releases/download/onnx_checkpoints/';
 
 // [saved path, url, sha256 of the downloaded file]
 const files=[
@@ -25,21 +25,21 @@ const files=[
   ['vendor/pyodide/python_stdlib.zip',PYODIDE+'python_stdlib.zip','71fee17f88a6260ec8c9c7c063533ee59c021fdc88a1ce76247378d3c4a35f4c'],
   ['vendor/pyodide/pyodide-lock.json',PYODIDE+'pyodide-lock.json','f6e6f42f451f42affbbcddb00e8c9a3278dcbf399f57aab9f3f568839a7ff4a6'],
   ['vendor/pyodide/musicxml-1.4-py3-none-any.whl','https://files.pythonhosted.org/packages/50/35/1e0f741f6484815a8ce28f7d1268b48ab33d954e596b8e292493c6e0f539/musicxml-1.4-py3-none-any.whl','d055293ba6aeee2714e2c1ae21f0a5fb18e01109a15d3605ac5222b4cea48803'],
-  ['vendor/litert/index.js',NPM+'@litertjs/core@2.6.0/dist/index.js','97c795831e67310055fa4c10d3d27e2756cf9b204d1f53852d2a1296b09f0971'],
-  ['vendor/litert/wasm-utils.js',NPM+'@litertjs/wasm-utils@2.6.0/dist/index.js','e0e20bc28ab001ac732cf40d15b6eebd24fb0deaeb95eeba5100f51eebf015f2'],
-  ['vendor/litert/litert_wasm_internal.js',NPM+'@litertjs/core@2.6.0/wasm/litert_wasm_internal.js','43bc8c66b43e04630337c90edcea16b133a9f543d008e496a1550d3a229bc9ac'],
-  ['vendor/litert/litert_wasm_internal.wasm',NPM+'@litertjs/core@2.6.0/wasm/litert_wasm_internal.wasm','13db768de5c7a087517e46a0172c81102a7983bd159e6e47b0a0b933bae60014'],
-  ['vendor/litert/litert_wasm_compat_internal.js',NPM+'@litertjs/core@2.6.0/wasm/litert_wasm_compat_internal.js','cffb7bebb9411e2160d711ccff00c3921b0031a66a692f58c25ce8204b7ec541'],
-  ['vendor/litert/litert_wasm_compat_internal.wasm',NPM+'@litertjs/core@2.6.0/wasm/litert_wasm_compat_internal.wasm','4190033238e53ec86b832bad4649851ad111025c226c1688cfae20e1f8fe8926'],
   ['vendor/ort/ort.wasm.min.mjs',NPM+'onnxruntime-web@1.23.2/dist/ort.wasm.min.mjs','69751720f611e37d1ce2fa3c6ebaa80f949014752636c5f8887a63d40feadcc7'],
+  ['vendor/ort/ort.webgpu.min.mjs',NPM+'onnxruntime-web@1.23.2/dist/ort.webgpu.min.mjs','8ae8f1340dd86f8aaa5acc0fd5ec2f42ae874ffd7c9cd804281b73fd177c9864'],
+  ['vendor/ort/ort-wasm-simd-threaded.asyncify.mjs',NPM+'onnxruntime-web@1.23.2/dist/ort-wasm-simd-threaded.asyncify.mjs','249b4dc791f081d33bd11760bfd669fe85f97289e679bbeb291b874272125dff'],
+  ['vendor/ort/ort-wasm-simd-threaded.asyncify.wasm',NPM+'onnxruntime-web@1.23.2/dist/ort-wasm-simd-threaded.asyncify.wasm','babec0bbddb6d3082623b99b7e1391b75e0729bcca076ff8424d7753af97fada'],
   ['vendor/ort/ort-wasm-simd-threaded.mjs',NPM+'onnxruntime-web@1.23.2/dist/ort-wasm-simd-threaded.mjs','90a557d15c02bac4504d95b67f431d8594635ed2a0a62a7f2cd83d090ff91d3e'],
   ['vendor/ort/ort-wasm-simd-threaded.wasm',NPM+'onnxruntime-web@1.23.2/dist/ort-wasm-simd-threaded.wasm','45eaee27761ad883742a8d4b8fce1538d60ce43b51adf1726fafccc59b8c1a15'],
 ];
-// Hashes published in the Android app (android/app/src/main/python/globals.py).
+// [saved name, published archive, SHA-256 GitHub lists for it]. The encoder and decoder must be the same version.
+const T='pytorch_model_396-f6feedb42ff90087d898b0941a55d040fa6b2903',S='segnet_308-3296ccd40960f90ca6ab9c035cca945675d30a0f';
 const models=[
-  ['segnet_308_int8','2c7ba2ad87a20f11b5122ce76cb244167ba67c2d0be962ac55f746f6ef03f377','.tflite'],
-  ['encoder_414_int8','69e2c54bf46bb8d48ee23bd8e8b90edb0da699c79a3ec118b310177ae6c48332','.tflite'],
-  ['decoder_414_int8','1d0c29a5be7b52a35dc6a1d1d43282e95ce1297e8de656540eecd3ee99201060','.onnx'],
+  ['segnet_308_fp16',`${S}_fp16`,'8d05a37fe76829673bc9def0a7caf168e5860aa4d1a8f7ac1b6123aa69fe3d82'],
+  ['segnet_308',S,'1d4277354a8397a6830ef1279232e6d989c2d254b7451525e53ff3d3754b1f70'],
+  ['encoder_396_fp16',`encoder_${T}_fp16`,'8101368dfea57aafb4979cd7480aa5425164896e99c8eca31ab0a4235a8f1a4f'],
+  ['encoder_396',`encoder_${T}`,'9d9bc44da68c1180c85173d739edb2d703d90c0dbbdfadc9ebf6636685a5489b'],
+  ['decoder_396',`decoder_${T}`,'0a2f023e1ecf41f5f969f2ed4ef80c050ce29a4996c6655056cf36c6104677e8'],
 ];
 const PYODIDE_WHEELS=['numpy','opencv-python','typing-extensions'];
 
@@ -75,13 +75,7 @@ function unzipSingle(zip){
 console.log('Preparing the in-browser score reader in .omr-web/');
 for(const [rel,url,hash] of files){
   if(await exists(join(out,rel)))continue;
-  let data=await fetchChecked(url,hash,rel);
-  // Module workers cannot use import maps, so point LiteRT at its helper by path.
-  if(rel==='vendor/litert/index.js'){
-    const text=data.toString('utf8');
-    if(!text.includes('from "@litertjs/wasm-utils"'))throw new Error('LiteRT.js changed its imports; update setup-omr-web.mjs.');
-    data=Buffer.from(text.replace('from "@litertjs/wasm-utils"','from "./wasm-utils.js"'));
-  }
+  const data=await fetchChecked(url,hash,rel);
   await save(rel,data);
 }
 const lock=JSON.parse(await readFile(join(out,'vendor/pyodide/pyodide-lock.json'),'utf8'));
@@ -90,13 +84,12 @@ for(const name of PYODIDE_WHEELS){
   const rel=`vendor/pyodide/${pkg.file_name}`;
   if(!await exists(join(out,rel)))await save(rel,await fetchChecked(PYODIDE+pkg.file_name,pkg.sha256,pkg.file_name));
 }
-for(const [name,hash,ext] of models){
-  if(await exists(join(out,'models',name+ext)))continue;
-  console.log(`  downloading ${name}.zip`);
-  const entries=unzipSingle(await fetchChecked(`${MODELS}${name}.zip`,hash,name+'.zip'));
-  const model=entries.find(entry=>entry.name.endsWith(ext));
-  if(!model)throw new Error(`${name}.zip has no ${ext} file.`);
-  await save(join('models',name+ext),model.data);
+for(const [name,archive,hash] of models){
+  const rel=join('models',`${name}.onnx`);if(await exists(join(out,rel)))continue;
+  console.log(`  downloading ${name}`);
+  const model=unzipSingle(await fetchChecked(`${MODELS}${archive}.zip`,hash,name)).find(entry=>entry.name.endsWith('.onnx'));
+  if(!model)throw new Error(`${archive}.zip has no .onnx file.`);
+  await save(rel,model.data);
 }
 await buildPythonBundle(project,join(out,'py-bundle.json'));
 console.log('Done. Start Solfa Studio and open /omr-lab/ to try reading a score in the browser.');

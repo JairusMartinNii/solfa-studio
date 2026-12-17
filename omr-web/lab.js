@@ -21,13 +21,17 @@ const device=$('device');
 row(device,'Browser',(navigator.userAgent.match(/(iPhone|iPad|Android|Windows|Mac OS X)[^;)]*/)||[navigator.platform])[0]);
 row(device,'Processor cores',navigator.hardwareConcurrency||'unknown');
 if(navigator.deviceMemory)row(device,'Memory (approx.)',`${navigator.deviceMemory} GB`);
-row(device,'Secure page',window.isSecureContext?'yes':'no (fine for this test)');
+row(device,'Secure page',window.isSecureContext?'yes':'no: slow mode only');
+row(device,'Several cores',window.crossOriginIsolated?'allowed':'not allowed');
+row(device,'Graphics chip',navigator.gpu?'available':'not available');
+row(device,'System',(navigator.userAgent.match(/OS ([\d_]+)/)||navigator.userAgent.match(/Version\/([\d.]+)/)||[])[1]?.replaceAll('_','.')||'unknown');
 
 let stage='',download='';
 $('load').addEventListener('click',()=>{
   $('load').disabled=true;$('load-status').classList.remove('error');stage='Starting';
   tick($('load-status'),()=>download||stage);mark('loading the reader');
-  worker.postMessage({type:'load'});
+  $('processor-only').disabled=true;
+  worker.postMessage({type:'load',processorOnly:$('processor-only').checked});
 });
 
 async function useBlob(blob,name){
@@ -67,25 +71,25 @@ worker.onmessage=({data})=>{
     case 'staff':staffs=data.index;stage=`Reading staff line ${staffs+1} (line ${staffs} took ${seconds(data.encoderMs+data.decoderMs)})`;break;
     case 'loaded':{
       clearInterval(timer);mark(null);loaded=true;$('load-bar').style.width='100%';
-      const t=data.timings;$('load-status').textContent=`Reader ready in ${seconds(t.python+t.runtimes+t.models)} (Python ${seconds(t.python)}, runtimes ${seconds(t.runtimes)}, models ${seconds(t.models)}).`;
-      log(`Model shapes: ${JSON.stringify(data.shapes)}`);$('read').disabled=!image;break;
+      const t=data.timings;$('load-status').textContent=`Reader ready in ${seconds(t.python+t.models)}, using ${data.mode} (models ${seconds(t.models)}, Python ${seconds(t.python)}).`;
+      $('read').disabled=!image;break;
     }
     case 'done':{
       clearInterval(timer);mark(null);$('read').disabled=false;
       const notes=(data.musicXml.match(/<note[\s>]/g)||[]).length,measures=(data.musicXml.match(/<measure[\s>]/g)||[]).length;
       $('read-status').textContent=`Finished in ${seconds(data.totalMs)}: ${notes} notes in ${measures} bars.`;
       const list=$('results');list.replaceChildren();
-      row(list,'Total time',seconds(data.totalMs));
+      row(list,'Total time',seconds(data.totalMs));row(list,'Using',data.mode);
       row(list,'Finding staffs and notes',`${seconds(data.segnetMs)} (${data.tiles} tiles)`);
       data.staffs.forEach((staff,i)=>row(list,`Staff line ${i+1}`,`${seconds(staff.encoderMs+staff.decoderMs)} (look ${seconds(staff.encoderMs)}, write ${seconds(staff.decoderMs)}) · ${staff.steps} symbols`));
-      row(list,'Python memory',`${data.heapMb} MB`);
+      for(const [name,mb] of Object.entries(data.memory))row(list,`${name} memory`,`${mb} MB`);
       list.classList.remove('hidden');
       window.lastMusicXml=data.musicXml;$('download').href=URL.createObjectURL(new Blob([data.musicXml],{type:'application/vnd.recordare.musicxml+xml'}));$('output').classList.remove('hidden');
       log(`Finished: ${notes} notes, ${measures} measures.`);break;
     }
     case 'error':{
       clearInterval(timer);mark(null);
-      const target=loaded?$('read-status'):$('load-status');target.textContent=`Stopped: ${data.message}`;target.classList.add('error');log(data.message);
+      const target=loaded?$('read-status'):$('load-status');target.textContent=`Stopped while ${stage.toLowerCase()||'working'}: ${data.message}`;log(`Memory: ${JSON.stringify(data.memory)}`);target.classList.add('error');log(data.message);
       $('load').disabled=loaded;$('read').disabled=!(loaded&&image);break;
     }
   }

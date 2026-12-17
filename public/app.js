@@ -1,6 +1,7 @@
 import {TONICS,DYNAMIC_MARKS,fluteFingering,clarinetFingering,woodwindChart,playbackMeasures,barLabel,jumpProblem,JUMP_TYPES,isTriplet,writtenBeats,TRIPLET_BEATS,canonicalBeats,INSTRUMENTS,validateScore,parseMelody,pitchMidi,solfa,measureInfo,multipleMeasureRests,brassPartials,brassFingering,instrumentReference,repeatSectionsFromMeasureMarkers,scoreToMusicXml,dynamicVelocity,stepPitch,dragPitch,pickTitle,titleFromFilename,withWorkTitle,scalePitches,scaleStartOctaves,detectPitch,frequencyToNote,midiToPitch,keyPrefersFlats,saxFingering,LEGACY_INSTRUMENTS,normalizeRepeatSection,melodyText,measureAt,measureStarts} from './music.js';
 import {startUpdates} from './updates.js';
 import {readMusicXmlFile} from './mxl.js';
+import {createWebReader,isolatePage,readingWasInterrupted,reloadBeforeDownload,resumeDownload} from './webreader.js';
 import {engrave} from './engraving.js';
 const $=id=>document.getElementById(id);
 // Restarts a one-shot CSS animation (see the "UI motion" layer in style.css).
@@ -279,7 +280,7 @@ function updateButtons(){
   $('local-omr').disabled=!image||busy||!localOmrAvailable;$('edit-toggle').disabled=!score;$('zoom-in').disabled=!score||zoom>=ZOOM_MAX-.001;$('export').disabled=!score;$('export-practice').disabled=!score;
   $('download-transcription').hidden=!sourceMusicXml;$('download-transcription').disabled=!sourceMusicXml;
   $('download-homr-models').hidden=!nativePipelineAvailable||nativeModelsReady;
-  $('download-homr-models').disabled=busy||nativeModelDownload;
+  $('download-homr-models').disabled=busy||nativeModelDownload;if(!nativeModelDownload)$('download-homr-models').textContent=`${isWeb?'Download score reader':'Download models'} · ${modelsMb} MB`;
   $('model-download-progress').hidden=!modelProgressVisible;
   $('play').disabled=!score||!reviewed||playing||busy;$('stop').disabled=!playing;
 }
@@ -382,26 +383,25 @@ function restore(){
 const isIos=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 // iPhones grey out file types they do not know, MusicXML included, so let every file be chosen there.
 if(isIos)$('musicxml-file').removeAttribute('accept');
-// The hosted web version (scripts/build-web.mjs) has no score reader yet: it opens MusicXML only.
+// The hosted web version (scripts/build-web.mjs, used on iPhones) reads scores in the browser.
 const isWeb=document.documentElement.dataset.host==='web';
+let modelsMb=61,guideStep=0,guideSteps=[];
 function setUpWebVersion(){
-  for(const id of ['web-dropzone','web-info','try-example'])$(id).hidden=false;
-  $('install-hint').hidden=!isIos||navigator.standalone===true;
-  document.querySelector('.open-lede').textContent="A MusicXML file of one instrument part. It's read on this device and never sent anywhere.";
-  document.querySelector('.help-steps span').textContent='Choose a MusicXML file, or tap Try an example.';
-  document.querySelector('#score-empty p').textContent='Choose a MusicXML file.';
-  // Beethoven's public-domain melody, typed in as notes.
-  $('try-example').onclick=()=>acceptImported({value:{title:'Ode to Joy (example)',tonic:'C',mode:'major',meter:'4/4',clef:'treble',instrument:'concert pitch',
-    notes:parseMelody('E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 E4:1.5 D4:0.5 D4:2 E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 D4:1.5 C4:0.5 C4:2')}},'Example');
+  isolatePage(()=>!$('splash')&&!image&&!busy&&!nativeModelDownload&&currentView==='score'&&scoreScreen==='open'&&guideStep===0&&!document.querySelector('dialog[open]:not(#guide-dialog)'));
+  if(readingWasInterrupted())tellSource('The last reading stopped because this device ran out of memory. Close other apps and tabs, or crop to fewer lines, then try again.',true);
 }
 const isNativeAndroid=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.getPlatform?.()==='android';
-if(isNativeAndroid){
-  nativeHomr=window.Capacitor?.Plugins?.HomrNative;
-  if(nativeHomr)nativeHomr.getStatus().then(status=>{nativePipelineAvailable=Boolean(status.available);nativeModelsReady=Boolean(status.modelsReady);localOmrAvailable=nativePipelineAvailable&&nativeModelsReady;$('local-omr-status').textContent=status.message||(nativeModelsReady?'Ready to transcribe offline.':'Download models to enable transcription.');updateButtons();}).catch(error=>{$('local-omr-status').textContent=`Could not check transcription: ${error.message||'unknown error'}`;nativePipelineAvailable=false;updateButtons();});
+let readerCheck=Promise.resolve();
+if(isWeb)setUpWebVersion();
+if(isNativeAndroid||isWeb){
+  nativeHomr=isWeb?createWebReader():window.Capacitor?.Plugins?.HomrNative;
+  if(nativeHomr)readerCheck=checkReader();
   else{$('local-omr-status').textContent='Transcription unavailable. Import MusicXML instead.';updateButtons();}
 }
-else if(isWeb)setUpWebVersion();
-else fetch('/api/local-omr/status').then(r=>r.json()).then(status=>{localOmrAvailable=Boolean(status.available);$('local-omr-status').textContent=status.message;updateButtons();}).catch(()=>{$('local-omr-status').textContent='Could not check transcription setup.';});
+function checkReader(){
+  return nativeHomr.getStatus().then(status=>{modelsMb=status.downloadMb||modelsMb;nativePipelineAvailable=Boolean(status.available);nativeModelsReady=Boolean(status.modelsReady);localOmrAvailable=nativePipelineAvailable&&nativeModelsReady;$('local-omr-status').textContent=status.message||(nativeModelsReady?'Ready to transcribe offline.':'Download models to enable transcription.');updateButtons();}).catch(error=>{$('local-omr-status').textContent=`Could not check transcription: ${error.message||'unknown error'}`;nativePipelineAvailable=false;updateButtons();});
+}
+if(!isNativeAndroid&&!isWeb)fetch('/api/local-omr/status').then(r=>r.json()).then(status=>{localOmrAvailable=Boolean(status.available);$('local-omr-status').textContent=status.message;updateButtons();}).catch(()=>{$('local-omr-status').textContent='Could not check transcription setup.';});
 startUpdates({isNativeAndroid,nativePlugin:window.Capacitor?.Plugins?.HomrNative});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 // Guess the part's instrument from its name. Low brass use the clef: treble-clef parts are brass-band
@@ -455,7 +455,7 @@ function enhanceCanvasContrast(canvas){
 }
 async function enhanceForLocalOmr(dataUrl,enhance=true){
   const sourceImage=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('Could not prepare the score photo.'));img.src=dataUrl;});
-  const sourcePixels=sourceImage.naturalWidth*sourceImage.naturalHeight,scale=Math.min(2,Math.sqrt(18_000_000/sourcePixels)),canvas=document.createElement('canvas');canvas.width=Math.round(sourceImage.naturalWidth*scale);canvas.height=Math.round(sourceImage.naturalHeight*scale);
+  const sourcePixels=sourceImage.naturalWidth*sourceImage.naturalHeight,scale=Math.min(2,Math.sqrt((isWeb?8_000_000:18_000_000)/sourcePixels)),canvas=document.createElement('canvas');canvas.width=Math.round(sourceImage.naturalWidth*scale);canvas.height=Math.round(sourceImage.naturalHeight*scale);
   const ctx=canvas.getContext('2d');if(!ctx)throw new Error('This browser could not prepare the score photo.');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(sourceImage,0,0,canvas.width,canvas.height);if(enhance)enhanceCanvasContrast(canvas);
   let blob=null;for(const quality of [.94,.88,.82,.76]){blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));if(blob&&blob.size<=4_500_000)break;}if(!blob||blob.size>4_500_000)throw new Error('The prepared photo is too large. Crop to the music area and try again.');return await readAsDataURL(blob);
 }
@@ -614,13 +614,13 @@ async function transcribe(){
     await new Promise(resolve=>setTimeout(resolve,120)); // let the last stage paint before parsing
     if(job.cancelled)return;
     const loaded=loadMusicXml(imageMime==='application/pdf'&&pdfTitle?withWorkTitle(result.musicXml,pdfTitle):result.musicXml,'Transcription');if(loaded)tellSource(`Transcription ready${result.pageCount>1?` · ${result.pageCount} pages`:''}. Review the score; the complete MusicXML is available to download.`);
-  }catch(error){if(!job.cancelled)tellSource(error.name==='TimeoutError'?'Local Homr timed out. Try a smaller image, fewer PDF pages, or crop to one system.':error.message||'Local Homr could not read this score.',true);}
+  }catch(error){if(!job.cancelled&&error.recheck)checkReader();if(!job.cancelled)tellSource(error.name==='TimeoutError'?'Local Homr timed out. Try a smaller image, fewer PDF pages, or crop to one system.':error.message||'Local Homr could not read this score.',true);}
   finally{if(readJob===job){readJob=null;hideReadProgress();busy=false;$('local-omr').textContent='Transcribe score';updateButtons();}clearInterval(job.timer);}
 }
 $('local-omr').onclick=transcribe;
-$('read-cancel').onclick=()=>{const job=readJob;if(!job)return;job.cancelled=true;job.controller.abort();readJob=null;clearInterval(job.timer);hideReadProgress();busy=false;$('local-omr').textContent='Transcribe score';updateButtons();tellSource('Reading cancelled. Choose a file or press Transcribe to try again.');};
+$('read-cancel').onclick=()=>{const job=readJob;if(!job)return;job.cancelled=true;job.controller.abort();nativeHomr?.cancel?.();readJob=null;clearInterval(job.timer);hideReadProgress();busy=false;$('local-omr').textContent='Transcribe score';updateButtons();tellSource('Reading cancelled. Choose a file or press Transcribe to try again.');};
 $('download-homr-models').onclick=async()=>{
-  if(!nativeHomr||nativeModelDownload)return;nativeModelDownload=true;modelProgressVisible=true;$('model-progress').value=0;$('model-progress-label').textContent='Starting download…';updateButtons();$('download-homr-models').textContent='Downloading…';tellSource('Downloading models…');
+  if(!nativeHomr||nativeModelDownload)return;if(isWeb&&!image&&await reloadBeforeDownload())return;if(nativeModelDownload)return;nativeModelDownload=true;modelProgressVisible=true;$('model-progress').value=0;$('model-progress-label').textContent='Starting download…';updateButtons();$('download-homr-models').textContent='Downloading…';tellSource('Downloading models…');
   let progressTimer=0;
   try{
     const download=nativeHomr.downloadModels();
@@ -631,10 +631,11 @@ $('download-homr-models').onclick=async()=>{
     const status=await download;nativePipelineAvailable=Boolean(status.available);nativeModelsReady=Boolean(status.modelsReady);localOmrAvailable=nativePipelineAvailable&&nativeModelsReady;
     $('local-omr-status').textContent=nativeModelsReady?'Ready to transcribe offline.':'Models are not ready.';
     if(!nativeModelsReady)throw new Error('The model download finished without all required files. Try again on a stable connection.');
-    modelProgressVisible=false;tellSource('Models ready.');
+    modelProgressVisible=false;tellSource(image?'Ready. Press Transcribe score to read it.':isWeb?'Score reader ready. Choose a photo or PDF.':'Models ready.');
   }catch(error){$('local-omr-status').textContent=`Download failed: ${error.message||'unknown error'}`;tellSource($('local-omr-status').textContent,true);}
-  finally{if(progressTimer)clearInterval(progressTimer);nativeModelDownload=false;$('download-homr-models').textContent='Download models · 61 MB';updateButtons();}
+  finally{if(progressTimer)clearInterval(progressTimer);nativeModelDownload=false;updateButtons();}
 };
+if(isWeb&&resumeDownload())$('download-homr-models').onclick();
 $('musicxml-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;sourceMusicXml=null;sourceMusicXmlFilename='';updateButtons();try{if(file.size>5_000_000)throw new Error('Choose a MusicXML file under 5 MB.');const xml=await readMusicXmlFile(file);loadMusicXml(xml,'MusicXML',file.name);}catch(error){tellSource(error.message,true);}finally{e.target.value='';}};
 function loadMusicXml(xml,label,filename=''){
   sourceMusicXml=typeof xml==='string'&&xml.length?xml:null;
@@ -839,6 +840,36 @@ function musicXmlToScore(xml){
 }
 function durationToSupported(value){const allowed=[.25,.5,.75,1,1.5,2,3,4,6,8,...TRIPLET_BEATS],best=allowed.reduce((closest,n)=>Math.abs(n-value)<Math.abs(closest-value)?n:closest,1);if(Math.abs(best-value)>.02)throw new Error(`The score contains an unsupported ${Math.round(value*1000)/1000}-crotchet duration (only triplets are supported as tuplets) that needs manual rhythm correction.`);return best;}
 $('confirm').onclick=()=>{reviewed=true;reviewFlags.clear();render();tell('Notes reviewed. You can now listen and practice.');};
+// Get started: shown once, and again from Help. It ends with the one thing this device still needs.
+function showGuideStep(index){
+  guideStep=index;const last=index===guideSteps.length-1,id=guideSteps[index];
+  for(const section of document.querySelectorAll('.guide-step'))section.hidden=section.dataset.guide!==id;
+  $('guide-dots').replaceChildren(...guideSteps.map((_,i)=>{const dot=document.createElement('i');dot.classList.toggle('on',i===index);return dot;}));
+  $('guide-size').textContent=`${modelsMb} MB`;
+  $('guide-back').hidden=!index;$('guide-skip').textContent=id==='reader'?'Later':'Skip';$('guide-skip').hidden=last&&id!=='reader';
+  $('guide-next').textContent=id==='reader'?`Download · ${modelsMb} MB`:last?'Start':'Next';
+  document.querySelector(`[data-guide=${id}] h2`).focus();
+}
+function openGuide(){
+  const inSafari=isWeb&&isIos&&navigator.standalone!==true;
+  // A Home Screen app keeps its own files, so the download waits until it is opened from there.
+  guideSteps=[...(inSafari?['install']:[]),'open','check','practice',...(!inSafari&&nativePipelineAvailable&&!nativeModelsReady&&!nativeModelDownload?['reader']:[])];
+  $('help-dialog').close();$('guide-dialog').showModal();showGuideStep(0);
+}
+$('guide-next').onclick=()=>{
+  if(guideStep<guideSteps.length-1){showGuideStep(guideStep+1);return;}
+  const download=guideSteps[guideStep]==='reader';$('guide-dialog').close();
+  if(download){$('download-homr-models').onclick();$('model-download-progress').scrollIntoView({block:'center'});}
+};
+$('guide-back').onclick=()=>showGuideStep(guideStep-1);
+$('guide-skip').onclick=()=>$('guide-dialog').close();
+$('guide-dialog').addEventListener('close',()=>{guideStep=0;try{localStorage.setItem('solfa-guide','1');}catch{}});
+$('open-guide').onclick=openGuide;
+readerCheck.finally(()=>{
+  let seen=true;try{seen=localStorage.getItem('solfa-guide')==='1';}catch{}
+  if(seen||nativeModelDownload)return;
+  const timer=setInterval(()=>{if($('splash'))return;clearInterval(timer);if(currentView==='score'&&scoreScreen==='open'&&!document.querySelector('dialog[open]'))openGuide();},200);
+});
 $('open-help').onclick=()=>{$('help-dialog').showModal();};
 $('close-help').onclick=()=>{$('help-dialog').close();};
 $('help-done').onclick=()=>{$('help-dialog').close();};

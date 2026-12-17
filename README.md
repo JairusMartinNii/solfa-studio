@@ -89,7 +89,7 @@ JPEG/PNG images and PDFs up to 5 MB. The image viewer checks 16 MP. The practice
 
 ## Web version (iPhone)
 
-`npm.cmd run build:web` writes the static site to `dist-web/`. It is the same `public/` folder, marked `data-host="web"`: it opens MusicXML files and has no score reader yet. It is published as the `gh-pages` branch of the public repository and served by GitHub Pages at https://jairusmartinnii.github.io/solfa-studio/. Only these static files are hosted; never host `server.mjs`. Addresses inside `public/` must stay relative, because the site lives under `/solfa-studio/`.
+`npm.cmd run build:web` writes the static site to `dist-web/`. It is the same `public/` folder, marked `data-host="web"`: its score reader runs in the browser (`public/webreader.js` downloads `omr-web/worker.js`, Pyodide, ONNX Runtime and the homr models from `reader/`, checks their hashes against `reader.json` and keeps them in the `solfa-reader` cache; scores never leave the phone). Run `npm.cmd run setup:omr-web` once before building. The service worker adds the isolation headers that let the reader use several processor cores. It is published as the `gh-pages` branch (if a push fails with HTTP 401, add `-c http.postBuffer=524288000`) of the public repository and served by GitHub Pages at https://jairusmartinnii.github.io/solfa-studio/. Only these static files are hosted; never host `server.mjs`. Addresses inside `public/` must stay relative, because the site lives under `/solfa-studio/`.
 
 ## Releasing an update
 

@@ -1567,14 +1567,38 @@ html body .update-actions button,html body .update-link:not([hidden]){display:in
 html body .update-actions [hidden]{display:none!important}
 html body .update-link{background:var(--polish-ink);color:#fff;text-decoration:none}
 html body .update-status{display:block}
-/* Hosted web version: MusicXML only, so the photo controls and the reader make way. */
-html[data-host=web] #dropzone,html[data-host=web] #take-photo,html[data-host=web] .open-actions .file-button,html[data-host=web] .analysis-controls{display:none!important}
-html body .web-info:not([hidden]){display:flex;flex-direction:column;gap:6px;padding:0}
-html body .web-info .reader-heading{margin:0;font:600 17px var(--font-display);color:var(--polish-ink)}
-html body .web-info p{margin:0 0 12px;font-size:14px;line-height:1.55;color:var(--polish-muted)}
-html body .web-info a{color:var(--polish-ink);text-underline-offset:3px}
+/* Hosted web version */
 /* Installed on an iPhone the page runs edge to edge: stay clear of the notch. */
 html[data-host=web] body{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
 html[data-host=web] .open-terms{padding-bottom:env(safe-area-inset-bottom,0px)}
 /* Safari on iPhone zooms the page when a field with text under 16px is tapped. */
 @supports(-webkit-touch-callout:none){html body :is(input,select,textarea){font-size:16px!important}}
+/* Get started guide: a full page on phones, a card on larger screens */
+html body .guide-dialog{width:min(440px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);margin:auto;padding:0;border:0;border-radius:24px;background:#fff;color:var(--polish-ink);overflow:hidden}
+html body .guide-dialog::backdrop{background:rgba(20,22,30,.42)}
+html body .guide-inner{display:flex;flex-direction:column;box-sizing:border-box;height:560px;max-height:calc(100dvh - 24px);padding:24px}
+html body .guide-head{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+html body .guide-head .eyebrow{margin:0}
+html body .guide-head .terms-link{min-height:44px;padding:0 4px;font-size:15px}
+html body .guide-steps{flex:1;min-height:0;overflow-y:auto;display:flex}
+html body .guide-step:not([hidden]){margin:auto 0;width:100%}
+html body .guide-step h2{margin:24px 0 10px;font:600 28px/1.2 var(--font-display);letter-spacing:-.02em;outline:0}
+html body .guide-step p,html body .guide-step li{margin:0;font-size:16px;line-height:1.55;color:var(--polish-muted)}
+html body .guide-step strong{color:var(--polish-ink);font-weight:600}
+html body .guide-step ol{margin:16px 0 0;padding-left:22px}
+html body .guide-step li+li{margin-top:8px}
+html body .guide-icon{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:var(--polish-ink)}
+html body .guide-icon svg{width:32px;height:32px;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+html body .guide-dots{display:flex;justify-content:center;gap:7px;margin:20px 0}
+html body .guide-dots i{width:7px;height:7px;border-radius:999px;background:var(--polish-line);transition:width .2s}
+html body .guide-dots i.on{width:22px;background:var(--polish-ink)}
+html body .guide-actions{display:flex;gap:10px}
+html body .guide-actions button{min-height:50px;font-size:16px}
+html body .guide-actions .primary{flex:1}
+html body .guide-dialog [hidden]{display:none!important}
+@media(max-width:720px){
+  html body .guide-dialog{width:100vw;height:100dvh;max-height:none;margin:0;border-radius:0}
+  html body .guide-inner{height:100%;max-height:none;padding:calc(12px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px))}
+}
+@media(prefers-reduced-motion:reduce){html body .guide-dots i{transition:none}}
+@media(max-height:520px){html body .guide-icon,html body .guide-head .eyebrow{display:none}html body .guide-head{justify-content:flex-end}html body .guide-step h2{margin-top:0;font-size:22px}html body .guide-dots{margin:10px 0}html body .guide-dialog{width:min(620px,calc(100vw - 24px))}}

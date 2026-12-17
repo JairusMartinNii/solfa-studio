@@ -34,8 +34,7 @@ test('the browser reader lab only serves its own files', async()=>{
   const project=fileURLToPath(new URL('..',import.meta.url)).length;
   const rel=path=>labFile(path)?.slice(project).replaceAll(String.fromCharCode(92),'/');
   assert.equal(rel('/omr-lab/'),'omr-web/index.html');
-  assert.equal(rel('/omr-lab/models/decoder_414_int8.onnx'),'.omr-web/models/decoder_414_int8.onnx');
-  assert.equal(rel('/omr-lab/litert_wasm_internal.wasm'),'.omr-web/vendor/litert/litert_wasm_internal.wasm');
+  assert.equal(rel('/omr-lab/models/decoder_396.onnx'),'.omr-web/models/decoder_396.onnx');
   for(const path of ['/omr-lab/models/..','/omr-lab/models/.env','/omr-lab/models/a/b','/omr-lab/vendor/other/x.js','/omr-lab/../.env','/omr-lab/server.mjs'])
     assert.equal(labFile(path),null,path);
 });

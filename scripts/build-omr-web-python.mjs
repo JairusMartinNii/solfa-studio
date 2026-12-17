@@ -1,6 +1,6 @@
 // Builds a browser copy of the Android score reader's Python code for Pyodide.
 // The Android code is the source of truth; this only makes the calls that reach a
-// model asynchronous so Python can wait for LiteRT.js / ONNX Runtime Web in the
+// model asynchronous so Python can wait for ONNX Runtime Web in the
 // browser, and adds a "web" platform next to "android". Every patch must match
 // exactly once, so a change upstream fails the build instead of silently breaking.
 import {readdir,readFile,writeFile,mkdir} from 'node:fs/promises';
