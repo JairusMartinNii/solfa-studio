@@ -22,7 +22,7 @@ const replay=(element,className)=>{if(!element)return;element.classList.remove(c
   video.addEventListener('ended',()=>later(finish,350),{once:true});
   const playing=video.play();if(playing)playing.catch(()=>later(finish,300));
 })();
-let score=null, reviewed=false, selected=0, editorOpen=false, reviewFlags=new Set(), image=null, fileData=null, imageMime=null, imageUrl=null, sourceMusicXml=null, sourceMusicXmlFilename='', revision=0, busy=false, playing=false, voices=[], audio=null, source='empty', localOmrAvailable=false, nativeHomr=null, nativePipelineAvailable=false, nativeModelsReady=false, nativeModelDownload=false, modelProgressVisible=false, rafId=0, playbackMarks=[], playbackEnd=0, playbackIndex=-1, playbackCursor=-1, playbackOrder=[], retimeTimer=0, pendingCropFile=null, cropBitmap=null, cropObjectUrl=null, cropRect=null, cropStageSize=null, cropGesture=null, pitchOctave=4, noteDrag=null;
+let score=null, reviewed=false, selected=0, editorOpen=false, reviewFlags=new Set(), image=null, fileData=null, imageMime=null, imageUrl=null, sourceMusicXml=null, sourceMusicXmlFilename='', revision=0, busy=false, playing=false, voices=[], audio=null, source='empty', localOmrAvailable=false, nativeHomr=null, nativePipelineAvailable=false, nativeModelsReady=false, nativeModelDownload=false, rafId=0, playbackMarks=[], playbackEnd=0, playbackIndex=-1, playbackCursor=-1, playbackOrder=[], retimeTimer=0, pendingCropFile=null, cropBitmap=null, cropObjectUrl=null, cropRect=null, cropStageSize=null, cropGesture=null, pitchOctave=4, noteDrag=null;
 let repeatSections=[],repeatPick=null,repeatDrag=null;
 // Score screen state: notes can only change while Edit is on; zoom 1 shows the whole printed page width.
 let editMode=false,undoStack=[],zoom=1,showSolfa=true,readJob=null,scoreScreen='open';
@@ -277,11 +277,15 @@ function renderBrass(midi,highlight){
 }
 function renderInstrument(){const instrument=INSTRUMENT_BY_ID.get($('instrument').value)||INSTRUMENT_BY_ID.get('concert');const steps=instrument.transposition;$('transposition-note').textContent=steps===0?'Concert pitch notation.':`Sounds ${Math.abs(steps)} semitone${Math.abs(steps)===1?'':'s'} ${steps<0?'lower':'higher'} than written.`;}
 function updateButtons(){
-  $('local-omr').disabled=!image||busy||!localOmrAvailable;$('edit-toggle').disabled=!score;$('zoom-in').disabled=!score||zoom>=ZOOM_MAX-.001;$('export').disabled=!score;$('export-practice').disabled=!score;
+  const readerMissing=nativePipelineAvailable&&!nativeModelsReady;
+  $('local-omr').disabled=!image||busy||nativeModelDownload||!(localOmrAvailable||readerMissing);
+  if(!busy)$('local-omr').textContent=!readerMissing||!image?'Transcribe score':nativeModelDownload?'Downloading score reader…':'Download score reader first';$('edit-toggle').disabled=!score;$('zoom-in').disabled=!score||zoom>=ZOOM_MAX-.001;$('export').disabled=!score;$('export-practice').disabled=!score;
   $('download-transcription').hidden=!sourceMusicXml;$('download-transcription').disabled=!sourceMusicXml;
-  $('download-homr-models').hidden=!nativePipelineAvailable||nativeModelsReady;
-  $('download-homr-models').disabled=busy||nativeModelDownload;if(!nativeModelDownload)$('download-homr-models').textContent=`${isWeb?'Download score reader':'Download models'} · ${modelsMb} MB`;
-  $('model-download-progress').hidden=!modelProgressVisible;
+  $('reader-card').hidden=!readerMissing;$('download-homr-models').hidden=nativeModelDownload;
+  $('reader-title').textContent=nativeModelDownload?'Downloading the score reader':readerError?'The download stopped':'Get the score reader';
+  $('reader-detail').textContent=nativeModelDownload?'Keep the app open until it finishes.':readerError||'Needed once to read photos and PDFs. Use Wi-Fi if you can.';
+  $('download-homr-models').disabled=busy;$('download-homr-models').textContent=`${readerError?'Try again':'Download'} · ${modelsMb} MB`;
+  $('model-download-progress').hidden=!nativeModelDownload;
   $('play').disabled=!score||!reviewed||playing||busy;$('stop').disabled=!playing;
 }
 function showModelProgress(progress){
@@ -385,7 +389,7 @@ const isIos=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform===
 if(isIos)$('musicxml-file').removeAttribute('accept');
 // The hosted web version (scripts/build-web.mjs, used on iPhones) reads scores in the browser.
 const isWeb=document.documentElement.dataset.host==='web';
-let modelsMb=61,guideStep=0,guideSteps=[];
+let modelsMb=61,readerError='',guideStep=0,guideSteps=[];
 function setUpWebVersion(){
   isolatePage(()=>!$('splash')&&!image&&!busy&&!nativeModelDownload&&currentView==='score'&&scoreScreen==='open'&&!document.querySelector('dialog[open]'));
   if(readingWasInterrupted())tellSource('The last reading stopped because this device ran out of memory. Close other apps and tabs, or crop to fewer lines, then try again.',true);
@@ -399,7 +403,7 @@ if(isNativeAndroid||isWeb){
   else{$('local-omr-status').textContent='Transcription unavailable. Import MusicXML instead.';updateButtons();}
 }
 function checkReader(){
-  return nativeHomr.getStatus().then(status=>{modelsMb=status.downloadMb||modelsMb;nativePipelineAvailable=Boolean(status.available);nativeModelsReady=Boolean(status.modelsReady);localOmrAvailable=nativePipelineAvailable&&nativeModelsReady;$('local-omr-status').textContent=status.message||(nativeModelsReady?'Ready to transcribe offline.':'Download models to enable transcription.');updateButtons();}).catch(error=>{$('local-omr-status').textContent=`Could not check transcription: ${error.message||'unknown error'}`;nativePipelineAvailable=false;updateButtons();});
+  return nativeHomr.getStatus().then(status=>{modelsMb=status.downloadMb||modelsMb;nativePipelineAvailable=Boolean(status.available);nativeModelsReady=Boolean(status.modelsReady);localOmrAvailable=nativePipelineAvailable&&nativeModelsReady;$('local-omr-status').textContent=nativePipelineAvailable&&!nativeModelsReady?'The score reader is not on this device yet.':status.message||'Ready to transcribe offline.';updateButtons();}).catch(error=>{$('local-omr-status').textContent=`Could not check transcription: ${error.message||'unknown error'}`;nativePipelineAvailable=false;updateButtons();});
 }
 if(!isNativeAndroid&&!isWeb)fetch('/api/local-omr/status').then(r=>r.json()).then(status=>{localOmrAvailable=Boolean(status.available);$('local-omr-status').textContent=status.message;updateButtons();}).catch(()=>{$('local-omr-status').textContent='Could not check transcription setup.';});
 startUpdates({isNativeAndroid,nativePlugin:window.Capacitor?.Plugins?.HomrNative});
@@ -563,7 +567,7 @@ async function upload(file){
     $('take-photo-loaded').hidden=false;$('replace').hidden=false;
     tellSource(localOmrAvailable?'Ready. Press Transcribe score to read it.':'Score ready.');updateButtons();
     // Reading waits for the user; on phones, bring the Transcribe button into view so the next step is obvious.
-    if(localOmrAvailable)$('local-omr').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+    if(localOmrAvailable||nativePipelineAvailable)$('local-omr').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   }catch(error){tellSource(error.message,true);}
 }
 $('upload').addEventListener('change',e=>{chooseImage(e.target.files[0]);e.target.value='';});$('camera-upload').addEventListener('change',e=>{chooseImage(e.target.files[0]);e.target.value='';});$('take-photo').onclick=()=>$('camera-upload').click();$('replace').onclick=()=>$('upload').click();
@@ -617,10 +621,11 @@ async function transcribe(){
   }catch(error){if(!job.cancelled&&error.recheck)checkReader();if(!job.cancelled)tellSource(error.name==='TimeoutError'?'Local Homr timed out. Try a smaller image, fewer PDF pages, or crop to one system.':error.message||'Local Homr could not read this score.',true);}
   finally{if(readJob===job){readJob=null;hideReadProgress();busy=false;$('local-omr').textContent='Transcribe score';updateButtons();}clearInterval(job.timer);}
 }
-$('local-omr').onclick=transcribe;
+$('local-omr').onclick=()=>{if(localOmrAvailable)transcribe();else{$('download-homr-models').onclick();showReaderCard();}};
+function showReaderCard(){$('reader-card').scrollIntoView({block:'center',behavior:calm()?'instant':'smooth'});}
 $('read-cancel').onclick=()=>{const job=readJob;if(!job)return;job.cancelled=true;job.controller.abort();nativeHomr?.cancel?.();readJob=null;clearInterval(job.timer);hideReadProgress();busy=false;$('local-omr').textContent='Transcribe score';updateButtons();tellSource('Reading cancelled. Choose a file or press Transcribe to try again.');};
 $('download-homr-models').onclick=async()=>{
-  if(!nativeHomr||nativeModelDownload)return;if(isWeb&&!image&&await reloadBeforeDownload())return;if(nativeModelDownload)return;nativeModelDownload=true;modelProgressVisible=true;$('model-progress').value=0;$('model-progress-label').textContent='Starting download…';updateButtons();$('download-homr-models').textContent='Downloading…';tellSource('Downloading models…');
+  if(!nativeHomr||nativeModelDownload)return;if(isWeb&&!image&&await reloadBeforeDownload())return;if(nativeModelDownload)return;nativeModelDownload=true;readerError='';$('model-progress').value=0;$('model-progress-label').textContent='Starting download…';tellSource('');updateButtons();
   let progressTimer=0;
   try{
     const download=nativeHomr.downloadModels();
@@ -631,9 +636,12 @@ $('download-homr-models').onclick=async()=>{
     const status=await download;nativePipelineAvailable=Boolean(status.available);nativeModelsReady=Boolean(status.modelsReady);localOmrAvailable=nativePipelineAvailable&&nativeModelsReady;
     $('local-omr-status').textContent=nativeModelsReady?'Ready to transcribe offline.':'Models are not ready.';
     if(!nativeModelsReady)throw new Error('The model download finished without all required files. Try again on a stable connection.');
-    modelProgressVisible=false;tellSource(image?'Ready. Press Transcribe score to read it.':isWeb?'Score reader ready. Choose a photo or PDF.':'Models ready.');
-  }catch(error){$('local-omr-status').textContent=`Download failed: ${error.message||'unknown error'}`;tellSource($('local-omr-status').textContent,true);}
-  finally{if(progressTimer)clearInterval(progressTimer);nativeModelDownload=false;updateButtons();}
+    tellSource(image?'Score reader ready. Press Transcribe score to read it.':'Score reader ready. Choose a photo or PDF.');
+  }catch(error){
+    const offline=/failed to fetch|load failed|network|connection/i.test(error.message);
+    if(isWeb)modelsMb=await nativeHomr.getStatus().then(status=>status.downloadMb||modelsMb,()=>modelsMb);
+    readerError=offline?'Check your internet connection. The parts you already have are kept.':`${error.message||'Unknown error'}`.replace(/^./,letter=>letter.toUpperCase()).replace(/\.?$/,'.');}
+  finally{if(progressTimer)clearInterval(progressTimer);nativeModelDownload=false;updateButtons();if(nativeModelsReady&&image)$('local-omr').scrollIntoView({block:'center',behavior:calm()?'instant':'smooth'});}
 };
 if(isWeb&&resumeDownload())$('download-homr-models').onclick();
 $('musicxml-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;sourceMusicXml=null;sourceMusicXmlFilename='';updateButtons();try{if(file.size>5_000_000)throw new Error('Choose a MusicXML file under 5 MB.');const xml=await readMusicXmlFile(file);loadMusicXml(xml,'MusicXML',file.name);}catch(error){tellSource(error.message,true);}finally{e.target.value='';}};
@@ -894,7 +902,7 @@ $('guide-next').onclick=async()=>{
   if($('guide-dialog').leaving)return;
   if(guideStep<guideSteps.length-1){glideToStep(guideStep+1);return;}
   const download=guideSteps[guideStep]==='reader';await closeSoftly($('guide-dialog'));
-  if(download){$('download-homr-models').onclick();$('model-download-progress').scrollIntoView({block:'center',behavior:calm()?'instant':'smooth'});}
+  if(download){$('download-homr-models').onclick();showReaderCard();}
 };
 $('guide-back').onclick=()=>{if(guideStep)glideToStep(guideStep-1);};
 $('guide-skip').onclick=()=>closeSoftly($('guide-dialog'));

@@ -37,7 +37,7 @@ export function createWebReader(){
     progress={percent:0,completed:0,total:missing.length,completedBytes:0,totalBytes:total,model:'Score reader',state:'downloading'};
     for(const file of missing){
       const response=await fetch(`${address(file.path)}?download`,{cache:'no-store'});
-      if(!response.ok)throw new Error(`the server answered ${response.status}`);
+      if(!response.ok)throw new Error('the download server is busy. Try again in a few minutes');
       const bytes=new Uint8Array(file.size),reader=response.body.getReader();let at=0;
       for(;;){
         const {done,value}=await reader.read();if(done)break;

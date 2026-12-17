@@ -100,7 +100,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 .reader-heading{margin:13px 0 5px;font-size:22px}
 .reader-intro{max-width:34ch;margin:0 0 12px;color:#b9cbd0;font-size:11px;line-height:1.6}
 .analysis-controls .primary{justify-content:center;min-height:43px;font-size:12px}
-#download-homr-models[hidden]{display:none}
 
 .analysis-controls>.helper{margin:8px 0 0}
 
@@ -574,7 +573,6 @@ main{padding-top:18px}
   color:#20232b!important;
 }
 .analysis-controls #local-omr,
-.analysis-controls #download-homr-models,
 .transport #play,
 .transport #stop,
 .take-photo,
@@ -1609,3 +1607,16 @@ html body .guide-dialog [hidden]{display:none!important}
 }
 @media(max-height:520px){html body .guide-icon,html body .guide-head .eyebrow{display:none}html body .guide-head{justify-content:flex-end}html body .guide-step h2{margin-top:0;font-size:22px}html body .guide-dots{margin:10px 0}html body .guide-step{padding-top:0}html body .guide-dialog{width:min(620px,calc(100vw - 24px))}}
 html body .analysis-controls #local-omr{align-items:center}
+/* The one download photos and PDFs need, kept at the top of the open screen */
+html body .reader-card:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:14px 16px;margin-bottom:0;padding:18px}
+html body .reader-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--polish-ink)}
+html body .reader-icon svg{width:21px;height:21px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html body .reader-text{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:3px}
+html body .reader-text strong{font:600 17px/1.3 var(--font-display);color:var(--polish-ink)}
+html body .reader-text span{font-size:14px;line-height:1.45;color:var(--polish-muted)}
+html body #download-homr-models:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:999px;font-size:15px}
+html body .reader-card [hidden]{display:none!important}
+html body .reader-card .model-download-progress{flex:1 0 100%;margin:0}
+html body .reader-card progress{accent-color:var(--polish-ink)}
+html body .reader-card .model-download-progress p{margin:8px 0 0}
+@media(max-width:720px){html body #download-homr-models:not([hidden]){width:100%}}
