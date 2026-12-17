@@ -623,7 +623,7 @@ async function transcribe(){
 }
 $('local-omr').onclick=()=>{if(localOmrAvailable)transcribe();else{$('download-homr-models').onclick();showReaderCard();}};
 function showReaderCard(){$('reader-card').scrollIntoView({block:'center',behavior:calm()?'instant':'smooth'});}
-$('read-cancel').onclick=()=>{const job=readJob;if(!job)return;job.cancelled=true;job.controller.abort();nativeHomr?.cancel?.();readJob=null;clearInterval(job.timer);hideReadProgress();busy=false;$('local-omr').textContent='Transcribe score';updateButtons();tellSource('Reading cancelled. Choose a file or press Transcribe to try again.');};
+$('read-cancel').onclick=()=>{const job=readJob;if(!job)return;job.cancelled=true;job.controller.abort();if(isWeb)nativeHomr.cancel();readJob=null;clearInterval(job.timer);hideReadProgress();busy=false;$('local-omr').textContent='Transcribe score';updateButtons();tellSource('Reading cancelled. Choose a file or press Transcribe to try again.');};
 $('download-homr-models').onclick=async()=>{
   if(!nativeHomr||nativeModelDownload)return;if(isWeb&&!image&&await reloadBeforeDownload())return;if(nativeModelDownload)return;nativeModelDownload=true;readerError='';$('model-progress').value=0;$('model-progress-label').textContent='Starting download…';tellSource('');updateButtons();
   let progressTimer=0;
@@ -638,7 +638,7 @@ $('download-homr-models').onclick=async()=>{
     if(!nativeModelsReady)throw new Error('The model download finished without all required files. Try again on a stable connection.');
     tellSource(image?'Score reader ready. Press Transcribe score to read it.':'Score reader ready. Choose a photo or PDF.');
   }catch(error){
-    const offline=/failed to fetch|load failed|network|connection/i.test(error.message);
+    const offline=/failed to fetch|load failed|network|connection|resolve host|timed? ?out/i.test(error.message);
     if(isWeb)modelsMb=await nativeHomr.getStatus().then(status=>status.downloadMb||modelsMb,()=>modelsMb);
     readerError=offline?'Check your internet connection. The parts you already have are kept.':`${error.message||'Unknown error'}`.replace(/^./,letter=>letter.toUpperCase()).replace(/\.?$/,'.');}
   finally{if(progressTimer)clearInterval(progressTimer);nativeModelDownload=false;updateButtons();if(nativeModelsReady&&image)$('local-omr').scrollIntoView({block:'center',behavior:calm()?'instant':'smooth'});}
