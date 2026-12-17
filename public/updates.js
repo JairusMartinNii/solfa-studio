@@ -40,7 +40,7 @@ export async function startUpdates({isNativeAndroid,nativePlugin}){
   const offer=()=>{
     $('update-go').hidden=Boolean(update.url);$('update-link').hidden=!update.url;
     if(update.url)$('update-link').href=update.url;
-    show(`Version ${update.version} is available`,update.url
+    show('New update available',update.url
       ?`The download is ${megabytes(update.size)}. When it finishes, open the file to install it over this version. Your work is kept.`
       :`The download is up to ${megabytes(update.size)}. You can keep working while it downloads.`);
   };
@@ -51,7 +51,7 @@ export async function startUpdates({isNativeAndroid,nativePlugin}){
       update=await updater.check();
       let dismissed='';try{dismissed=localStorage.getItem(DISMISSED_KEY)||'';}catch{}
       if(update&&(manual||dismissed!==update.version))offer();
-      if(manual)$('update-status').textContent=update?`Version ${update.version} is available on the Score page.`:'You have the latest version.';
+      if(manual)$('update-status').textContent=update?'A new update is available on the Score page.':'You have the latest version.';
     }catch{if(manual)$('update-status').textContent='Could not check. Connect to the internet and try again.';} // Offline at start-up is normal, so stay quiet.
   };
   $('update-check').onclick=()=>check(true);
@@ -59,11 +59,11 @@ export async function startUpdates({isNativeAndroid,nativePlugin}){
   $('update-go').onclick=async()=>{
     if(downloaded){desktop.install();return;}
     $('update-go').disabled=true;$('update-later').hidden=true;
-    show(`Downloading version ${update.version}`,'Starting…');
+    show('Downloading the update','Starting…');
     try{
       await desktop.download();
       downloaded=true;$('update-go').textContent='Restart now';$('update-later').hidden=false;
-      show(`Version ${update.version} is ready`,'Restart to finish, or it installs when you close the app.');
+      show('Update ready','Restart to finish, or it installs when you close the app.');
     }catch{$('update-later').hidden=false;show('The update could not be downloaded','Check your internet connection and try again.');}
     $('update-go').disabled=false;
   };
