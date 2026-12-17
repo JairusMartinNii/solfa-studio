@@ -11,8 +11,13 @@ const swap=(from,to)=>{if(html.split(from).length!==2)throw new Error(`index.htm
 swap('<html lang="en">','<html lang="en" data-host="web">');
 swap('width=device-width,initial-scale=1">','width=device-width,initial-scale=1,viewport-fit=cover">');
 // GitHub Pages cannot send headers, so the page carries the same content policy the local server sends.
-swap('<meta charset="UTF-8">',`<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'; media-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">`);
+const policy=`<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'; media-src 'self' blob:; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">`;
+swap('<meta charset="UTF-8">',`<meta charset="UTF-8">${policy}`);
 writeFileSync(page,html);writeFileSync(join(out,'.nojekyll'),'');
+// The download page at /get/. Its buttons name the version in package.json, so release that version before putting the site online.
+cpSync(join(root,'web','get'),join(out,'get'),{recursive:true});
+const getPage=join(out,'get','index.html'),{version}=JSON.parse(readFileSync(join(root,'package.json'),'utf8'));
+writeFileSync(getPage,readFileSync(getPage,'utf8').replaceAll('{{VERSION}}',version).replace('<meta charset="UTF-8">',`<meta charset="UTF-8">${policy}`));
 // The score reader: the same files the test page uses, listed with their hashes so phones can check each download.
 const lab=join(root,'.omr-web'),reader=join(out,'reader');
 if(!existsSync(join(lab,'models','decoder_396.onnx')))throw new Error('Run npm.cmd run setup:omr-web first.');

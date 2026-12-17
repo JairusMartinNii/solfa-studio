@@ -119,6 +119,7 @@ The supplied UCENTH source and license remain preserved under `vendor/ucenth/` a
 - `public/app.js`: image review, local PDF page preparation, editor, practice display and Web Audio playback. Detects whether local Homr is configured, and registers the service worker.
 - `android/app/src/main/python/`: Android Chaquopy entry point and Andromr OMR pipeline; `android/app/src/main/java/com/solfa/studio/`: Capacitor bridge and LiteRT/ONNX inference.
 - `public/index.html`, `public/style.css`: responsive workspace.
+- `web/get/`: the download page at `/get/` on the hosted site. `npm.cmd run build:web` fills in the version from `package.json`.
 - `public/manifest.webmanifest`, `public/sw.js`, `public/icon-1024.png`: PWA install metadata, offline shell cache and app icon.
 - Optional read-only WebMCP tool: `read_current_melody`.
 
