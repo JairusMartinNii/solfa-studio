@@ -135,14 +135,14 @@
   <dialog id="guide-dialog" class="guide-dialog" aria-label="Get started">
     <div class="guide-inner">
       <div class="guide-head"><p class="eyebrow">Get started</p><button id="guide-skip" class="terms-link" type="button">Skip</button></div>
-      <div class="guide-steps">
+      <div id="guide-steps" class="guide-steps">
         <section class="guide-step" data-guide="install" hidden><span class="guide-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V3.5m0 0L8.5 7M12 3.5L15.5 7"/><path d="M8 10.5H5.5V21h13V10.5H16"/></svg></span><h2 tabindex="-1">Add it to your Home Screen</h2><p>Do this first. The app then opens like any other and works without internet.</p><ol><li>In Safari, tap <strong>Share</strong>.</li><li>Tap <strong>Add to Home Screen</strong>.</li><li>Open Solfa Studio from its new icon.</li></ol></section>
         <section class="guide-step" data-guide="open" hidden><span class="guide-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span><h2 tabindex="-1">Open a score</h2><p>Take a photo, or choose a PDF or MusicXML file. Use one instrument part at a time, and crop the photo close to the music.</p></section>
         <section class="guide-step" data-guide="check" hidden><span class="guide-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12.5l5 5L20 6.5"/></svg></span><h2 tabindex="-1">Check the notes</h2><p>The app can misread a note. Compare the result with your page, and press <strong>Edit</strong> to fix anything. Playback opens once you press <strong>I've checked</strong>.</p></section>
         <section class="guide-step" data-guide="practice" hidden><span class="guide-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span><h2 tabindex="-1">Practice</h2><p>Hear the part with solfa under each note. <strong>Fingering</strong> shows scales for your instrument, and <strong>Tuner</strong> listens while you play.</p></section>
         <section class="guide-step" data-guide="reader" hidden><span class="guide-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg></span><h2 tabindex="-1">Get the score reader</h2><p>Photos and PDFs need one download of <strong id="guide-size"></strong>. Use Wi-Fi if you can. After that, scores are read on this device, even without internet.</p></section>
       </div>
-      <div class="guide-foot"><div id="guide-dots" class="guide-dots" aria-hidden="true"></div><div class="guide-actions"><button id="guide-back" class="secondary" type="button">Back</button><button id="guide-next" class="primary" type="button">Next</button></div></div>
+      <div class="guide-foot"><div id="guide-dots" class="guide-dots" aria-hidden="true"></div><div class="guide-actions"><button id="guide-back" class="secondary" type="button">Back</button><button id="guide-next" class="primary" type="button"><span>Next</span></button></div></div>
     </div>
   </dialog>
   <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-heading">

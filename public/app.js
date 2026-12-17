@@ -1,7 +1,7 @@
 import {TONICS,DYNAMIC_MARKS,fluteFingering,clarinetFingering,woodwindChart,playbackMeasures,barLabel,jumpProblem,JUMP_TYPES,isTriplet,writtenBeats,TRIPLET_BEATS,canonicalBeats,INSTRUMENTS,validateScore,parseMelody,pitchMidi,solfa,measureInfo,multipleMeasureRests,brassPartials,brassFingering,instrumentReference,repeatSectionsFromMeasureMarkers,scoreToMusicXml,dynamicVelocity,stepPitch,dragPitch,pickTitle,titleFromFilename,withWorkTitle,scalePitches,scaleStartOctaves,detectPitch,frequencyToNote,midiToPitch,keyPrefersFlats,saxFingering,LEGACY_INSTRUMENTS,normalizeRepeatSection,melodyText,measureAt,measureStarts} from './music.js';
 import {startUpdates} from './updates.js';
 import {readMusicXmlFile} from './mxl.js';
-import {createWebReader,isolatePage,readingWasInterrupted,reloadBeforeDownload,resumeDownload} from './webreader.js';
+import {createWebReader,isolateBehindSplash,isolatePage,readingWasInterrupted,reloadBeforeDownload,resumeDownload} from './webreader.js';
 import {engrave} from './engraving.js';
 const $=id=>document.getElementById(id);
 // Restarts a one-shot CSS animation (see the "UI motion" layer in style.css).
@@ -14,7 +14,7 @@ const replay=(element,className)=>{if(!element)return;element.classList.remove(c
   // Reduced motion: no animated splash at all.
   if(seen||!video||matchMedia('(prefers-reduced-motion: reduce)').matches){splash.remove();return;}
   let done=false;const timers=[];
-  const finish=()=>{if(done)return;done=true;timers.forEach(clearTimeout);splash.classList.add('splash-out');setTimeout(()=>{video.pause();video.removeAttribute('src');video.load();splash.remove();},480);};
+  const finish=async()=>{if(done)return;done=true;timers.forEach(clearTimeout);if(isWeb&&await isolateBehindSplash())return;splash.classList.add('splash-out');setTimeout(()=>{video.pause();video.removeAttribute('src');video.load();splash.remove();},480);};
   const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
   splash.addEventListener('pointerdown',finish,{once:true});
   video.addEventListener('error',()=>later(finish,300));
@@ -387,7 +387,7 @@ if(isIos)$('musicxml-file').removeAttribute('accept');
 const isWeb=document.documentElement.dataset.host==='web';
 let modelsMb=61,guideStep=0,guideSteps=[];
 function setUpWebVersion(){
-  isolatePage(()=>!$('splash')&&!image&&!busy&&!nativeModelDownload&&currentView==='score'&&scoreScreen==='open'&&guideStep===0&&!document.querySelector('dialog[open]:not(#guide-dialog)'));
+  isolatePage(()=>!$('splash')&&!image&&!busy&&!nativeModelDownload&&currentView==='score'&&scoreScreen==='open'&&!document.querySelector('dialog[open]'));
   if(readingWasInterrupted())tellSource('The last reading stopped because this device ran out of memory. Close other apps and tabs, or crop to fewer lines, then try again.',true);
 }
 const isNativeAndroid=window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.getPlatform?.()==='android';
@@ -841,28 +841,63 @@ function musicXmlToScore(xml){
 function durationToSupported(value){const allowed=[.25,.5,.75,1,1.5,2,3,4,6,8,...TRIPLET_BEATS],best=allowed.reduce((closest,n)=>Math.abs(n-value)<Math.abs(closest-value)?n:closest,1);if(Math.abs(best-value)>.02)throw new Error(`The score contains an unsupported ${Math.round(value*1000)/1000}-crotchet duration (only triplets are supported as tuplets) that needs manual rhythm correction.`);return best;}
 $('confirm').onclick=()=>{reviewed=true;reviewFlags.clear();render();tell('Notes reviewed. You can now listen and practice.');};
 // Get started: shown once, and again from Help. It ends with the one thing this device still needs.
+// The pages sit side by side in a scroller, so a swipe follows the finger and Next glides to the same place.
+const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+let guideGlide=[],guideSettle=0;
+const guidePages=()=>[...document.querySelectorAll('.guide-step:not([hidden])')];
 function showGuideStep(index){
   guideStep=index;const last=index===guideSteps.length-1,id=guideSteps[index];
-  for(const section of document.querySelectorAll('.guide-step'))section.hidden=section.dataset.guide!==id;
-  $('guide-dots').replaceChildren(...guideSteps.map((_,i)=>{const dot=document.createElement('i');dot.classList.toggle('on',i===index);return dot;}));
-  $('guide-size').textContent=`${modelsMb} MB`;
-  $('guide-back').hidden=!index;$('guide-skip').textContent=id==='reader'?'Later':'Skip';$('guide-skip').hidden=last&&id!=='reader';
-  $('guide-next').textContent=id==='reader'?`Download · ${modelsMb} MB`:last?'Start':'Next';
-  document.querySelector(`[data-guide=${id}] h2`).focus();
+  [...$('guide-dots').children].forEach((dot,i)=>dot.classList.toggle('on',i===index));
+  guidePages().forEach((page,i)=>{page.inert=i!==index;});
+  $('guide-back').classList.toggle('away',!index);$('guide-back').inert=!index;
+  $('guide-skip').textContent=id==='reader'?'Later':'Skip';$('guide-skip').classList.toggle('away',last&&id!=='reader');$('guide-skip').inert=last&&id!=='reader';
+  const label=id==='reader'?`Download · ${modelsMb} MB`:last?'Start':'Next',text=$('guide-next').firstElementChild;
+  if(text.textContent!==label){text.textContent=label;replay(text,'guide-label-in');}
+}
+// Jump to the new place, then slide the pages in from where they were. Moving them with a transform leaves the work
+// to the graphics chip, so it stays smooth on a phone; a second tap carries on from the current position.
+function glideToStep(index){
+  const scroller=$('guide-steps'),pages=guidePages(),shift=new DOMMatrix(getComputedStyle(pages[0]).transform).m41,from=scroller.scrollLeft-shift,left=index*scroller.clientWidth;
+  stopGlide();showGuideStep(index);scroller.style.scrollSnapType='none';scroller.scrollTo({left,behavior:'instant'});
+  if(calm()){scroller.style.scrollSnapType='';settleGuide();return;}
+  guideGlide=pages.map(page=>page.animate([{transform:`translateX(${left-from}px)`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.22,.8,.24,1)'}));
+  const mine=guideGlide;Promise.all(mine.map(animation=>animation.finished)).then(()=>{if(guideGlide===mine){stopGlide();settleGuide();}},()=>{});
+}
+function stopGlide(){const glide=guideGlide;guideGlide=[];for(const animation of glide)animation.cancel();$('guide-steps').style.scrollSnapType='';}
+function settleGuide(){
+  clearTimeout(guideSettle);
+  guideSettle=setTimeout(()=>{if($('guide-dialog').open&&!guideGlide.length)guidePages()[guideStep]?.querySelector('h2').focus({preventScroll:true});},160);
+}
+$('guide-steps').addEventListener('scroll',()=>{
+  const scroller=$('guide-steps'),index=Math.round(scroller.scrollLeft/scroller.clientWidth);
+  if(!guideGlide.length&&index!==guideStep&&guideSteps[index])showGuideStep(index);
+  settleGuide();
+},{passive:true});
+$('guide-steps').addEventListener('pointerdown',stopGlide,{passive:true});
+// Dialogs leave as softly as they arrive.
+async function closeSoftly(dialog){
+  if(!dialog.open||dialog.leaving)return;dialog.leaving=true;
+  if(!calm())try{dialog.animate([{opacity:1},{opacity:0}],{duration:180,fill:'forwards',pseudoElement:'::backdrop'});}catch{}
+  try{if(!calm())await dialog.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(10px)'}],{duration:180,easing:'ease-in',fill:'forwards'}).finished;}catch{}
+  dialog.close();dialog.leaving=false;dialog.getAnimations({subtree:true}).filter(animation=>animation.effect.target===dialog).forEach(animation=>animation.cancel());
 }
 function openGuide(){
   const inSafari=isWeb&&isIos&&navigator.standalone!==true;
   // A Home Screen app keeps its own files, so the download waits until it is opened from there.
   guideSteps=[...(inSafari?['install']:[]),'open','check','practice',...(!inSafari&&nativePipelineAvailable&&!nativeModelsReady&&!nativeModelDownload?['reader']:[])];
-  $('help-dialog').close();$('guide-dialog').showModal();showGuideStep(0);
+  $('help-dialog').close();$('guide-dialog').showModal();
+  for(const page of document.querySelectorAll('.guide-step'))page.hidden=!guideSteps.includes(page.dataset.guide);
+  $('guide-dots').replaceChildren(...guideSteps.map(()=>document.createElement('i')));$('guide-size').textContent=`${modelsMb} MB`;
+  $('guide-steps').scrollTo({left:0,behavior:'instant'});showGuideStep(0);guidePages()[0].querySelector('h2').focus({preventScroll:true});
 }
-$('guide-next').onclick=()=>{
-  if(guideStep<guideSteps.length-1){showGuideStep(guideStep+1);return;}
-  const download=guideSteps[guideStep]==='reader';$('guide-dialog').close();
-  if(download){$('download-homr-models').onclick();$('model-download-progress').scrollIntoView({block:'center'});}
+$('guide-next').onclick=async()=>{
+  if($('guide-dialog').leaving)return;
+  if(guideStep<guideSteps.length-1){glideToStep(guideStep+1);return;}
+  const download=guideSteps[guideStep]==='reader';await closeSoftly($('guide-dialog'));
+  if(download){$('download-homr-models').onclick();$('model-download-progress').scrollIntoView({block:'center',behavior:calm()?'instant':'smooth'});}
 };
-$('guide-back').onclick=()=>showGuideStep(guideStep-1);
-$('guide-skip').onclick=()=>$('guide-dialog').close();
+$('guide-back').onclick=()=>{if(guideStep)glideToStep(guideStep-1);};
+$('guide-skip').onclick=()=>closeSoftly($('guide-dialog'));
 $('guide-dialog').addEventListener('close',()=>{guideStep=0;try{localStorage.setItem('solfa-guide','1');}catch{}});
 $('open-guide').onclick=openGuide;
 readerCheck.finally(()=>{
@@ -871,11 +906,11 @@ readerCheck.finally(()=>{
   const timer=setInterval(()=>{if($('splash'))return;clearInterval(timer);if(currentView==='score'&&scoreScreen==='open'&&!document.querySelector('dialog[open]'))openGuide();},200);
 });
 $('open-help').onclick=()=>{$('help-dialog').showModal();};
-$('close-help').onclick=()=>{$('help-dialog').close();};
-$('help-done').onclick=()=>{$('help-dialog').close();};
+$('close-help').onclick=()=>closeSoftly($('help-dialog'));
+$('help-done').onclick=()=>closeSoftly($('help-dialog'));
 const openTerms=()=>{$('help-dialog').close();$('terms-dialog').showModal();$('terms-dialog').firstElementChild.scrollTop=0;};
 $('open-terms').onclick=openTerms;$('open-terms-help').onclick=openTerms;
-$('close-terms').onclick=$('terms-done').onclick=()=>{$('terms-dialog').close();};
+$('close-terms').onclick=$('terms-done').onclick=()=>closeSoftly($('terms-dialog'));
 $('close-license').onclick=()=>{$('license-dialog').close();};
 // Licence texts open inside the app: the Android and Windows shells have no separate tab to show them in.
 for(const button of document.querySelectorAll('[data-license]'))button.onclick=async()=>{

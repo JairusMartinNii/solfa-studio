@@ -112,7 +112,7 @@ export function readingWasInterrupted(){
 export function isolatePage(untouched){
   if(self.crossOriginIsolated||!('serviceWorker' in navigator)||stored(sessionStorage,ISOLATED_KEY))return;
   const opened=Date.now(),timer=setInterval(async()=>{
-    if(Date.now()-opened>30_000){clearInterval(timer);return;}
+    if(Date.now()-opened>10_000){clearInterval(timer);return;}
     if(!untouched()||!await canIsolate()||!untouched())return;
     clearInterval(timer);reloadIsolated();
   },500);
@@ -122,10 +122,16 @@ async function canIsolate(){
   if(!navigator.serviceWorker?.controller)return false;
   try{return (await fetch('manifest.webmanifest',{cache:'no-store'})).headers.has('Cross-Origin-Embedder-Policy');}catch{return false;}
 }
+// Called as the splash ends: true means the page is reloading, so the splash should stay up and hide it.
+export async function isolateBehindSplash(){
+  if(self.crossOriginIsolated||stored(sessionStorage,ISOLATED_KEY)||!await canIsolate())return false;
+  reloadIsolated();return true;
+}
 function reloadIsolated(){remember(sessionStorage,ISOLATED_KEY,'1');location.reload();}
 // Called when the download starts. True means the page is reloading and the download continues afterwards.
 export async function reloadBeforeDownload(){
-  if(self.crossOriginIsolated||stored(sessionStorage,ISOLATED_KEY)||!await canIsolate())return false;
-  remember(sessionStorage,RESUME_KEY,'1');reloadIsolated();return true;
+  remember(sessionStorage,RESUME_KEY,'1');
+  if(await isolateBehindSplash())return true;
+  remember(sessionStorage,RESUME_KEY,null);return false;
 }
 export function resumeDownload(){const resume=stored(sessionStorage,RESUME_KEY);remember(sessionStorage,RESUME_KEY,null);return Boolean(resume);}

@@ -1580,8 +1580,9 @@ html body .guide-inner{display:flex;flex-direction:column;box-sizing:border-box;
 html body .guide-head{display:flex;align-items:center;justify-content:space-between;min-height:44px}
 html body .guide-head .eyebrow{margin:0}
 html body .guide-head .terms-link{min-height:44px;padding:0 4px;font-size:15px}
-html body .guide-steps{flex:1;min-height:0;overflow-y:auto;display:flex}
-html body .guide-step:not([hidden]){margin:auto 0;width:100%}
+html body .guide-steps{flex:1;min-height:0;display:flex;margin:0 -24px;overflow:auto hidden;scroll-snap-type:x mandatory;overscroll-behavior:contain;scrollbar-width:none}
+html body .guide-steps::-webkit-scrollbar{display:none}
+html body .guide-step{flex:0 0 100%;box-sizing:border-box;padding:clamp(8px,9dvh,96px) 24px 8px;overflow-y:auto;scroll-snap-align:start;scroll-snap-stop:always;will-change:transform}
 html body .guide-step h2{margin:24px 0 10px;font:600 28px/1.2 var(--font-display);letter-spacing:-.02em;outline:0}
 html body .guide-step p,html body .guide-step li{margin:0;font-size:16px;line-height:1.55;color:var(--polish-muted)}
 html body .guide-step strong{color:var(--polish-ink);font-weight:600}
@@ -1590,15 +1591,21 @@ html body .guide-step li+li{margin-top:8px}
 html body .guide-icon{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:var(--polish-ink)}
 html body .guide-icon svg{width:32px;height:32px;fill:none;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 html body .guide-dots{display:flex;justify-content:center;gap:7px;margin:20px 0}
-html body .guide-dots i{width:7px;height:7px;border-radius:999px;background:var(--polish-line);transition:width .2s}
+html body .guide-dots i{width:7px;height:7px;border-radius:999px;background:var(--polish-line);transition:width .34s var(--ease-out),background-color .34s ease}
 html body .guide-dots i.on{width:22px;background:var(--polish-ink)}
-html body .guide-actions{display:flex;gap:10px}
+html body .guide-actions{display:flex}
+html body #guide-back{flex:0 0 92px;min-width:0;margin-right:10px;padding:0;overflow:hidden;white-space:nowrap;transition:flex-basis .34s var(--ease-out),margin .34s var(--ease-out),opacity .2s ease,transform .12s ease}
+html body #guide-back.away{flex-basis:0;margin-right:0;border-width:0;opacity:0}
+html body #guide-skip{transition:opacity .2s ease}
+html body #guide-skip.away{opacity:0}
+html body .guide-label-in{display:inline-block;animation:ui-fade .28s ease both}
 html body .guide-actions button{min-height:50px;font-size:16px}
 html body .guide-actions .primary{flex:1}
 html body .guide-dialog [hidden]{display:none!important}
 @media(max-width:720px){
+  html body .guide-dialog[open]{animation-name:ui-fade}
   html body .guide-dialog{width:100vw;height:100dvh;max-height:none;margin:0;border-radius:0}
   html body .guide-inner{height:100%;max-height:none;padding:calc(12px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px))}
 }
-@media(prefers-reduced-motion:reduce){html body .guide-dots i{transition:none}}
-@media(max-height:520px){html body .guide-icon,html body .guide-head .eyebrow{display:none}html body .guide-head{justify-content:flex-end}html body .guide-step h2{margin-top:0;font-size:22px}html body .guide-dots{margin:10px 0}html body .guide-dialog{width:min(620px,calc(100vw - 24px))}}
+@media(max-height:520px){html body .guide-icon,html body .guide-head .eyebrow{display:none}html body .guide-head{justify-content:flex-end}html body .guide-step h2{margin-top:0;font-size:22px}html body .guide-dots{margin:10px 0}html body .guide-step{padding-top:0}html body .guide-dialog{width:min(620px,calc(100vw - 24px))}}
+html body .analysis-controls #local-omr{align-items:center}
