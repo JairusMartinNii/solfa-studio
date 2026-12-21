@@ -581,14 +581,26 @@ async function upload(file){
     $('source-name').textContent=file.name;$('source-figure').hidden=false;$('dropzone').hidden=true;
     $('take-photo').hidden=true;
     $('take-photo-loaded').hidden=false;$('replace').hidden=false;
-    tellSource(localOmrAvailable?'Ready. Press Transcribe score to read it.':'Score ready.');updateButtons();
+    tellSource(localOmrAvailable?(isPdf&&pdfPageCount>1?'Ready. Tap a page above to transcribe it.':'Ready. Press Transcribe score to read it.'):'Score ready.');updateButtons();
     // Reading waits for the user; on phones, bring the Transcribe button into view so the next step is obvious.
     if(localOmrAvailable||nativePipelineAvailable)$('local-omr').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   }catch(error){tellSource(error.message,true);}
 }
 $('upload').addEventListener('change',e=>{chooseImage(e.target.files[0]);e.target.value='';});$('camera-upload').addEventListener('change',e=>{chooseImage(e.target.files[0]);e.target.value='';});$('take-photo').onclick=()=>$('camera-upload').click();$('replace').onclick=()=>$('upload').click();
 $('take-photo-loaded').onclick=()=>$('camera-upload').click();
-$('pdf-page-choices').onclick=event=>{const button=event.target.closest('[data-pdf-page]');if(!button)return;selectedPdfPage=Number(button.dataset.pdfPage);for(const choice of $('pdf-page-choices').children)choice.setAttribute('aria-pressed',String(choice===button));const pdf=$('source-pdf');if(imageUrl&&pdf.src)pdf.src=`${imageUrl}#page=${selectedPdfPage}`;};
+function askToTranscribePdfPage(pageNumber){
+  if(busy||!Number.isInteger(pageNumber)||pageNumber<1||pageNumber>pdfPageCount)return;
+  selectedPdfPage=pageNumber;
+  const choices=$('pdf-page-choices'),button=[...choices.children].find(item=>Number(item.dataset.pdfPage)===pageNumber);
+  if(button){for(const choice of choices.children)choice.setAttribute('aria-pressed',String(choice===button));$('pdf-confirm-preview').src=button.querySelector('img').src;}
+  $('pdf-page-confirm-title').textContent=`Transcribe page ${pageNumber}?`;
+  $('pdf-page-confirm-go').textContent=`Transcribe page ${pageNumber}`;
+  const pdf=$('source-pdf');if(imageUrl&&pdf.src)pdf.src=`${imageUrl}#page=${pageNumber}`;
+  $('pdf-page-confirm').showModal();
+}
+$('pdf-page-choices').onclick=event=>{const button=event.target.closest('[data-pdf-page]');if(button)askToTranscribePdfPage(Number(button.dataset.pdfPage));};
+$('pdf-page-cancel').onclick=()=>$('pdf-page-confirm').close('cancel');
+$('pdf-page-confirm-go').onclick=()=>{$('pdf-page-confirm').close('confirm');if(localOmrAvailable)transcribe();else{$('download-homr-models').onclick();showReaderCard();}};
 $('crop-selection').addEventListener('pointerdown',cropPointerDown);$('crop-selection').addEventListener('pointermove',cropPointerMove);$('crop-selection').addEventListener('pointerup',cropPointerUp);$('crop-selection').addEventListener('pointercancel',cropPointerUp);
 $('crop-dialog').addEventListener('close',clearCropOnClose);$('crop-apply').onclick=()=>applyCrop();$('crop-full').onclick=()=>applyCrop(true);$('crop-another').onclick=()=>{$('crop-dialog').close();setTimeout(()=>$('upload').click(),0);};
 for(const type of ['dragenter','dragover'])$('dropzone').addEventListener(type,e=>{e.preventDefault();$('dropzone').classList.add('dragging');});
@@ -638,7 +650,7 @@ async function transcribe(){
   }catch(error){if(!job.cancelled&&error.recheck)checkReader();if(!job.cancelled){const detail=error.message||'Local Homr could not read this score.',message=/No staffs found|0 staffs/i.test(detail)?`Homr could not detect the clef and staff lines on ${imageMime==='application/pdf'?`PDF page ${selectedPdfPage}`:'this image'}. Choose a page showing the complete music staff, including its clef, or use a clearer scan.`:error.name==='TimeoutError'?'Local Homr timed out. Try a smaller image, another PDF page, or crop to one system.':detail;tellSource(message,true);}}
   finally{if(readJob===job){readJob=null;hideReadProgress();busy=false;$('local-omr').textContent='Transcribe score';updateButtons();}clearInterval(job.timer);}
 }
-$('local-omr').onclick=()=>{if(localOmrAvailable)transcribe();else{$('download-homr-models').onclick();showReaderCard();}};
+$('local-omr').onclick=()=>{if(!localOmrAvailable){$('download-homr-models').onclick();showReaderCard();return;}if(imageMime==='application/pdf'&&pdfPageCount>1)askToTranscribePdfPage(selectedPdfPage);else transcribe();};
 function showReaderCard(){$('reader-card').scrollIntoView({block:'center',behavior:calm()?'instant':'smooth'});}
 $('read-cancel').onclick=()=>{const job=readJob;if(!job)return;job.cancelled=true;job.controller.abort();if(isWeb)nativeHomr.cancel();readJob=null;clearInterval(job.timer);hideReadProgress();busy=false;$('local-omr').textContent='Transcribe score';updateButtons();tellSource('Reading cancelled. Choose a file or press Transcribe to try again.');};
 $('download-homr-models').onclick=async()=>{
