@@ -22,7 +22,7 @@ const replay=(element,className)=>{if(!element)return;element.classList.remove(c
   video.addEventListener('ended',()=>later(finish,350),{once:true});
   const playing=video.play();if(playing)playing.catch(()=>later(finish,300));
 })();
-let score=null, reviewed=false, selected=0, editorOpen=false, reviewFlags=new Set(), image=null, fileData=null, imageMime=null, imageUrl=null, sourceMusicXml=null, sourceMusicXmlFilename='', revision=0, busy=false, playing=false, voices=[], audio=null, source='empty', localOmrAvailable=false, nativeHomr=null, nativePipelineAvailable=false, nativeModelsReady=false, nativeModelDownload=false, rafId=0, playbackMarks=[], playbackEnd=0, playbackIndex=-1, playbackCursor=-1, playbackOrder=[], retimeTimer=0, pendingCropFile=null, cropBitmap=null, cropObjectUrl=null, cropRect=null, cropStageSize=null, cropGesture=null, pitchOctave=4, noteDrag=null;
+let score=null, reviewed=false, selected=0, editorOpen=false, reviewFlags=new Set(), image=null, fileData=null, imageMime=null, imageUrl=null, pdfPageCount=0,selectedPdfPage=1,sourceMusicXml=null, sourceMusicXmlFilename='', revision=0, busy=false, playing=false, voices=[], audio=null, source='empty', localOmrAvailable=false, nativeHomr=null, nativePipelineAvailable=false, nativeModelsReady=false, nativeModelDownload=false, rafId=0, playbackMarks=[], playbackEnd=0, playbackIndex=-1, playbackCursor=-1, playbackOrder=[], retimeTimer=0, pendingCropFile=null, cropBitmap=null, cropObjectUrl=null, cropRect=null, cropStageSize=null, cropGesture=null, pitchOctave=4, noteDrag=null;
 let repeatSections=[],repeatPick=null,repeatDrag=null;
 // Score screen state: notes can only change while Edit is on; zoom 1 shows the whole printed page width.
 let editMode=false,undoStack=[],zoom=1,showSolfa=true,readJob=null,scoreScreen='open';
@@ -279,6 +279,7 @@ function renderInstrument(){const instrument=INSTRUMENT_BY_ID.get($('instrument'
 function updateButtons(){
   const readerMissing=nativePipelineAvailable&&!nativeModelsReady;
   $('local-omr').disabled=!image||busy||nativeModelDownload||!(localOmrAvailable||readerMissing);
+  for(const choice of $('pdf-page-choices').children)choice.disabled=busy;
   if(!busy)$('local-omr').textContent=!readerMissing||!image?'Transcribe score':nativeModelDownload?'Downloading score reader…':'Download score reader first';$('edit-toggle').disabled=!score;$('zoom-in').disabled=!score||zoom>=ZOOM_MAX-.001;$('export').disabled=!score;$('export-practice').disabled=!score;
   $('download-transcription').hidden=!sourceMusicXml;$('download-transcription').disabled=!sourceMusicXml;
   $('reader-card').hidden=!readerMissing;$('download-homr-models').hidden=nativeModelDownload;
@@ -470,25 +471,38 @@ async function readPdfTitle(page,viewport){
   const lines=items.filter(item=>item.str?.trim()).map(item=>{const [,,c,d,x,y]=item.transform,h=Math.hypot(c,d)||item.height,[left,bottom]=viewport.convertToViewportPoint(x,y);return {text:item.str,x:left,y:bottom-h,w:item.width,h};});
   return pickTitle(lines.filter(line=>line.y<viewport.height*.3),viewport.width);
 }
-async function preparePdfPagesForHomr(dataUrl,enhance=true){
+async function openPdf(dataUrl){
   const pdfjs=await import('./vendor/pdfjs/pdf.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdfjs/pdf.worker.mjs',import.meta.url).href;
   const encoded=dataUrl.slice(dataUrl.indexOf(',')+1),binary=atob(encoded),sourceBytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)sourceBytes[i]=binary.charCodeAt(i);
-  const source=await pdfjs.getDocument({data:sourceBytes,useSystemFonts:true}).promise;
-  if(source.numPages>8)throw new Error('This PDF has more than 8 pages. Save the relevant pages as a smaller PDF and try again.');
-  const pages=[];let totalBytes=0;pdfTitle='';
-  for(let pageNumber=1;pageNumber<=source.numPages;pageNumber++){
-    const page=await source.getPage(pageNumber),base=page.getViewport({scale:1});
-    if(pageNumber===1)pdfTitle=await readPdfTitle(page,base).catch(()=>'');
-    const scale=Math.min(2.2,2550/Math.max(base.width,base.height),Math.sqrt(8_000_000/(base.width*base.height))),viewport=page.getViewport({scale});
-    const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(viewport.width));canvas.height=Math.max(1,Math.round(viewport.height));
-    const ctx=canvas.getContext('2d');if(!ctx)throw new Error('This browser could not prepare a PDF page.');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
-    await page.render({canvasContext:ctx,viewport,background:'rgb(255,255,255)'}).promise;if(enhance)enhanceCanvasContrast(canvas);
-    const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.88));if(!jpeg)throw new Error('Could not prepare PDF page '+pageNumber+'.');
-    totalBytes+=jpeg.size;if(jpeg.size>4_500_000||totalBytes>36_000_000)throw new Error('The prepared PDF pages are too large to analyze together. Split the score into fewer pages and try again.');
-    pages.push({data:await readAsDataURL(jpeg),mimeType:'image/jpeg'});page.cleanup();canvas.width=canvas.height=1;
+  return await pdfjs.getDocument({data:sourceBytes,useSystemFonts:true}).promise;
+}
+async function renderPdfPage(page,scaleLimit,maxPixels){
+  const base=page.getViewport({scale:1}),scale=Math.min(scaleLimit,Math.sqrt(maxPixels/(base.width*base.height))),viewport=page.getViewport({scale});
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(viewport.width));canvas.height=Math.max(1,Math.round(viewport.height));
+  const ctx=canvas.getContext('2d');if(!ctx)throw new Error('This browser could not prepare a PDF page.');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  await page.render({canvasContext:ctx,viewport,background:'rgb(255,255,255)'}).promise;
+  return canvas;
+}
+async function showPdfPageChoices(dataUrl){
+  const source=await openPdf(dataUrl);if(source.numPages>8)throw new Error('This PDF has more than 8 pages. Save the relevant pages as a smaller PDF and try again.');
+  pdfPageCount=source.numPages;selectedPdfPage=1;pdfTitle='';const picker=$('pdf-page-picker'),choices=$('pdf-page-choices');choices.replaceChildren();picker.hidden=pdfPageCount<2;
+  for(let pageNumber=1;pageNumber<=pdfPageCount;pageNumber++){
+    const page=await source.getPage(pageNumber),base=page.getViewport({scale:1});if(pageNumber===1)pdfTitle=await readPdfTitle(page,base).catch(()=>'');
+    const canvas=await renderPdfPage(page,1.3,320_000),button=document.createElement('button'),preview=document.createElement('img'),label=document.createElement('span');
+    button.type='button';button.className='pdf-page-choice';button.dataset.pdfPage=String(pageNumber);button.setAttribute('aria-pressed',String(pageNumber===selectedPdfPage));
+    preview.alt='';preview.src=canvas.toDataURL('image/jpeg',.88);label.textContent=`Page ${pageNumber}`;button.append(preview,label);choices.append(button);page.cleanup();canvas.width=canvas.height=1;
   }
-  return pages;
+  source.destroy();
+}
+async function preparePdfPageForHomr(dataUrl,pageNumber,enhance=true){
+  const source=await openPdf(dataUrl);if(source.numPages>8)throw new Error('This PDF has more than 8 pages. Save the relevant pages as a smaller PDF and try again.');
+  if(!Number.isInteger(pageNumber)||pageNumber<1||pageNumber>source.numPages)throw new Error('Choose a page from the uploaded PDF and try again.');
+  const page=await source.getPage(pageNumber),base=page.getViewport({scale:1});if(pageNumber===1)pdfTitle=await readPdfTitle(page,base).catch(()=>'');
+  const canvas=await renderPdfPage(page,Math.min(4,3600/Math.max(base.width,base.height)),12_000_000);if(enhance)enhanceCanvasContrast(canvas);
+  let jpeg=null;for(const quality of [.94,.9,.86,.82]){jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));if(jpeg&&jpeg.size<=4_500_000)break;}page.cleanup();source.destroy();canvas.width=canvas.height=1;
+  if(!jpeg)throw new Error(`Could not prepare PDF page ${pageNumber}.`);if(jpeg.size>4_500_000)throw new Error('The selected PDF page is too large to analyze. Save a smaller page or try another PDF.');
+  return {data:await readAsDataURL(jpeg),mimeType:'image/jpeg'};
 }
 async function preparedImage(file){
   const bitmap=await createImageBitmap(file);
@@ -556,8 +570,8 @@ async function upload(file){
     if(isPdf&&file.size>5_000_000)throw new Error('Choose a PDF smaller than 5 MB.');
     sourceMusicXml=null;sourceMusicXmlFilename='';updateButtons();
     tellSource('Preparing the score on this device…');
-    if(isPdf)fileData=await readAsDataURL(file);
-    else try{fileData=await preparedImage(file);}catch(error){if(/heic|heif/i.test(file.type+' '+file.name))throw new Error('This browser could not open the HEIC photo. Save or share it as a JPEG, then try again.');throw error;}
+    if(isPdf){$('pdf-page-picker').hidden=true;$('pdf-page-choices').replaceChildren();fileData=await readAsDataURL(file);await showPdfPageChoices(fileData);}
+    else{pdfPageCount=0;selectedPdfPage=1;$('pdf-page-picker').hidden=true;$('pdf-page-choices').replaceChildren();try{fileData=await preparedImage(file);}catch(error){if(/heic|heif/i.test(file.type+' '+file.name))throw new Error('This browser could not open the HEIC photo. Save or share it as a JPEG, then try again.');throw error;}}
     if(fileData.length>6_700_000)throw new Error('This file is still too large to read. Choose a smaller photo or PDF.');
     image=fileData;imageMime=/^data:([^;]+);/.exec(fileData)[1];
     if(token!==revision)return;stop();if(imageUrl)URL.revokeObjectURL(imageUrl);imageUrl=URL.createObjectURL(file);
@@ -572,6 +586,7 @@ async function upload(file){
 }
 $('upload').addEventListener('change',e=>{chooseImage(e.target.files[0]);e.target.value='';});$('camera-upload').addEventListener('change',e=>{chooseImage(e.target.files[0]);e.target.value='';});$('take-photo').onclick=()=>$('camera-upload').click();$('replace').onclick=()=>$('upload').click();
 $('take-photo-loaded').onclick=()=>$('camera-upload').click();
+$('pdf-page-choices').onclick=event=>{const button=event.target.closest('[data-pdf-page]');if(!button)return;selectedPdfPage=Number(button.dataset.pdfPage);for(const choice of $('pdf-page-choices').children)choice.setAttribute('aria-pressed',String(choice===button));const pdf=$('source-pdf');if(imageUrl&&pdf.src)pdf.src=`${imageUrl}#page=${selectedPdfPage}`;};
 $('crop-selection').addEventListener('pointerdown',cropPointerDown);$('crop-selection').addEventListener('pointermove',cropPointerMove);$('crop-selection').addEventListener('pointerup',cropPointerUp);$('crop-selection').addEventListener('pointercancel',cropPointerUp);
 $('crop-dialog').addEventListener('close',clearCropOnClose);$('crop-apply').onclick=()=>applyCrop();$('crop-full').onclick=()=>applyCrop(true);$('crop-another').onclick=()=>{$('crop-dialog').close();setTimeout(()=>$('upload').click(),0);};
 for(const type of ['dragenter','dragover'])$('dropzone').addEventListener(type,e=>{e.preventDefault();$('dropzone').classList.add('dragging');});
@@ -595,7 +610,7 @@ async function transcribe(){
   tick();job.timer=setInterval(tick,1000);
   busy=true;updateButtons();$('local-omr').textContent='Reading…';tellSource('');showReadProgress(0);
   try{
-    const enhance=true,images=imageMime==='application/pdf'?await preparePdfPagesForHomr(fileData,enhance):[{data:await enhanceForLocalOmr(fileData,enhance),mimeType:'image/jpeg'}];
+    const enhance=true,images=imageMime==='application/pdf'?[await preparePdfPageForHomr(fileData,selectedPdfPage,enhance)]:[{data:await enhanceForLocalOmr(fileData,enhance),mimeType:'image/jpeg'}];
     if(job.cancelled)return;
     let result;
     if(nativeHomr){
@@ -617,8 +632,8 @@ async function transcribe(){
     showReadProgress(2);
     await new Promise(resolve=>setTimeout(resolve,120)); // let the last stage paint before parsing
     if(job.cancelled)return;
-    const loaded=loadMusicXml(imageMime==='application/pdf'&&pdfTitle?withWorkTitle(result.musicXml,pdfTitle):result.musicXml,'Transcription');if(loaded)tellSource(`Transcription ready${result.pageCount>1?` · ${result.pageCount} pages`:''}. Review the score; the complete MusicXML is available to download.`);
-  }catch(error){if(!job.cancelled&&error.recheck)checkReader();if(!job.cancelled)tellSource(error.name==='TimeoutError'?'Local Homr timed out. Try a smaller image, fewer PDF pages, or crop to one system.':error.message||'Local Homr could not read this score.',true);}
+    const loaded=loadMusicXml(imageMime==='application/pdf'&&pdfTitle?withWorkTitle(result.musicXml,pdfTitle):result.musicXml,'Transcription');if(loaded)tellSource(imageMime==='application/pdf'?`Transcription ready · PDF page ${selectedPdfPage}. Review the score; the complete MusicXML is available to download.`:`Transcription ready${result.pageCount>1?` · ${result.pageCount} pages`:''}. Review the score; the complete MusicXML is available to download.`);
+  }catch(error){if(!job.cancelled&&error.recheck)checkReader();if(!job.cancelled){const detail=error.message||'Local Homr could not read this score.',message=/No staffs found|0 staffs/i.test(detail)?`Homr could not detect the clef and staff lines on ${imageMime==='application/pdf'?`PDF page ${selectedPdfPage}`:'this image'}. Choose a page showing the complete music staff, including its clef, or use a clearer scan.`:error.name==='TimeoutError'?'Local Homr timed out. Try a smaller image, another PDF page, or crop to one system.':detail;tellSource(message,true);}}
   finally{if(readJob===job){readJob=null;hideReadProgress();busy=false;$('local-omr').textContent='Transcribe score';updateButtons();}clearInterval(job.timer);}
 }
 $('local-omr').onclick=()=>{if(localOmrAvailable)transcribe();else{$('download-homr-models').onclick();showReaderCard();}};
