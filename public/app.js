@@ -3,6 +3,7 @@ import {startUpdates} from './updates.js';
 import {readMusicXmlFile} from './mxl.js';
 import {createWebReader,isolateBehindSplash,isolatePage,readingWasInterrupted,reloadBeforeDownload,resumeDownload} from './webreader.js';
 import {engrave} from './engraving.js';
+import {installPdfJsCompatibility} from './vendor/pdfjs/compat.mjs';
 const $=id=>document.getElementById(id);
 // Restarts a one-shot CSS animation (see the "UI motion" layer in style.css).
 const replay=(element,className)=>{if(!element)return;element.classList.remove(className);void element.offsetWidth;element.classList.add(className);};
@@ -472,6 +473,7 @@ async function readPdfTitle(page,viewport){
   return pickTitle(lines.filter(line=>line.y<viewport.height*.3),viewport.width);
 }
 async function openPdf(dataUrl){
+  installPdfJsCompatibility();
   const pdfjs=await import('./vendor/pdfjs/pdf.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdfjs/pdf.worker.mjs',import.meta.url).href;
   const encoded=dataUrl.slice(dataUrl.indexOf(',')+1),binary=atob(encoded),sourceBytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)sourceBytes[i]=binary.charCodeAt(i);
