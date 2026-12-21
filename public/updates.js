@@ -15,7 +15,9 @@ export function androidUpdate(release,current,repo=REPO){
   const version=String(release?.tag_name||'').replace(/^v/,'');
   if(!newerVersion(version,current))return null;
   const apk=(release.assets||[]).find(asset=>/\.apk$/i.test(asset?.name||'')&&String(asset.browser_download_url||'').startsWith(`https://github.com/${repo}/releases/download/`));
-  return apk?{version,size:Number(apk.size)||0,url:apk.browser_download_url}:null;
+  const digest=/^sha256:([a-f\d]{64})$/i.exec(String(apk?.digest||''))?.[1]?.toLowerCase()||'';
+  if(!apk)return null;
+  return {version,size:Number(apk.size)||0,url:apk.browser_download_url,...(digest?{sha256:digest}:{})};
 }
 const megabytes=size=>`${Math.max(1,Math.round(size/1e6))} MB`;
 
@@ -28,19 +30,26 @@ function androidUpdater(plugin){
       if(response.status===404)return null; // nothing released yet
       if(!response.ok)throw new Error(`GitHub answered ${response.status}.`);
       return androidUpdate(await response.json(),current);
-    }
+    },
+    async download(update,onProgress){
+      const listener=await plugin.addListener('updateDownloadProgress',onProgress);
+      try{return await plugin.downloadUpdate({url:update.url,version:update.version,size:update.size,sha256:update.sha256});}
+      finally{await listener.remove();}
+    },
+    install(path){return plugin.installUpdate({path});}
   };
 }
 export async function startUpdates({isNativeAndroid,nativePlugin}){
   const $=id=>document.getElementById(id),desktop=window.solfaUpdates;
-  const updater=desktop||(isNativeAndroid&&nativePlugin?androidUpdater(nativePlugin):null);
+  const android=isNativeAndroid&&nativePlugin?androidUpdater(nativePlugin):null,updater=desktop||android;
   if(!updater)return;
-  let update=null,downloaded=false;
+  let update=null,downloaded=false,androidPath='';
   const show=(title,detail)=>{$('update-title').textContent=title;$('update-detail').textContent=detail;$('update-card').hidden=false;};
   const offer=()=>{
-    $('update-go').hidden=Boolean(update.url);$('update-link').hidden=!update.url;
-    if(update.url)$('update-link').href=update.url;
-    show('New update available',update.url
+    $('update-go').hidden=Boolean(update.url&&!android);$('update-link').hidden=Boolean(android||!update.url);
+    if(update.url&&!android)$('update-link').href=update.url;
+    if(android){$('update-go').textContent='Update now';show('New update available',`Download the ${megabytes(update.size)} update here. Android will ask you to approve installation.`);}
+    else show('New update available',update.url
       ?`The download is ${megabytes(update.size)}. When it finishes, open the file to install it over this version. Your work is kept.`
       :`The download is up to ${megabytes(update.size)}. You can keep working while it downloads.`);
   };
@@ -57,6 +66,17 @@ export async function startUpdates({isNativeAndroid,nativePlugin}){
   $('update-check').onclick=()=>check(true);
   $('update-later').onclick=()=>{$('update-card').hidden=true;try{localStorage.setItem(DISMISSED_KEY,update?.version||'');}catch{}};
   $('update-go').onclick=async()=>{
+    if(android){
+      $('update-go').disabled=true;$('update-later').hidden=true;
+      try{
+        if(!androidPath){show('Downloading update','Preparing download…');const result=await updater.download(update,progress=>show('Downloading update',`${Math.round(progress.percent||0)}% downloaded`));androidPath=result.path;}
+        $('update-go').textContent='Install update';
+        const result=await updater.install(androidPath);
+        show(result.settingsOpened?'Allow Solfa Studio to install updates':'Confirm the update',result.settingsOpened?'Enable “Allow from this source”, return here, and tap Install update.':'Android’s installer will ask you to approve the update. Your saved work is kept.');
+      }catch(error){show('The update could not be installed',error.message||'Check your connection and try again.');}
+      finally{$('update-go').disabled=false;$('update-later').hidden=false;}
+      return;
+    }
     if(downloaded){desktop.install();return;}
     $('update-go').disabled=true;$('update-later').hidden=true;
     show('Downloading the update','Starting…');

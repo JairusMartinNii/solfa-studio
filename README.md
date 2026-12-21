@@ -93,7 +93,7 @@ JPEG/PNG images and PDFs up to 5 MB. The image viewer checks 16 MP. The practice
 
 ## Releasing an update
 
-Both installed apps check the GitHub repository named in `public/updates.js` (`REPO`) when they start online. Nothing is downloaded until the user asks. Windows downloads and installs inside the app; Android opens the APK download and the user approves the install. The web version updates itself.
+Both installed apps check the GitHub repository named in `public/updates.js` (`REPO`) when they start online. Nothing is downloaded until the user asks. Windows downloads and installs inside the app. Android downloads the APK inside Solfa Studio, then opens Android's installer for the user to approve. The first Android update may ask the user to allow installs from Solfa Studio in system settings; Android still requires confirmation for each update. The web version updates itself.
 
 1. Once only: run `npm.cmd run setup:android-key` and back up the `.solfa-studio-signing` folder it creates in your user folder. Every Android update must be signed with this key. An app installed from a debug APK must be uninstalled once before a release APK will install.
 2. Raise `version` in `package.json`, as three numbers such as `0.3.0`. Windows and Android both use it.
