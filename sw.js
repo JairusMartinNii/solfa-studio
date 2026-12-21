@@ -1,5 +1,5 @@
 const CACHE = 'solfa-shell-v46';
-const ASSETS = ['./', 'reader.json', 'index.html', 'style.css', 'app.js', 'music.js', 'engraving.js', 'updates.js', 'mxl.js', 'webreader.js', 'manifest.webmanifest', 'icon-1024.png', 'favicon.png', 'solfa-logo.png', 'splash.mp4', 'fonts/outfit-latin.woff2', 'fonts/inter-latin.woff2', 'licenses/AGPL-3.0.txt', 'licenses/Apache-2.0.txt', 'fonts/OFL-Inter.txt', 'fonts/OFL-Outfit.txt', 'vendor/pdfjs/pdf.mjs', 'vendor/pdfjs/pdf.worker.mjs'];
+const ASSETS = ['./', 'reader.json', 'index.html', 'style.css', 'app.js', 'music.js', 'engraving.js', 'updates.js', 'mxl.js', 'webreader.js', 'manifest.webmanifest', 'icon-1024.png', 'favicon.png', 'solfa-logo.png', 'splash.mp4', 'fonts/outfit-latin.woff2', 'fonts/inter-latin.woff2', 'licenses/AGPL-3.0.txt', 'licenses/Apache-2.0.txt', 'fonts/OFL-Inter.txt', 'fonts/OFL-Outfit.txt', 'vendor/pdfjs/compat.mjs', 'vendor/pdfjs/pdf.mjs', 'vendor/pdfjs/pdf.worker.mjs'];
 // The hosted web version sets this (scripts/build-web.mjs). GitHub Pages cannot send the headers that let a page use
 // several processor cores for reading scores, so they are added here.
 const ISOLATE = true;
