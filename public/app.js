@@ -477,7 +477,9 @@ async function openPdf(dataUrl){
   const pdfjs=await import('./vendor/pdfjs/pdf.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdfjs/pdf.worker.mjs',import.meta.url).href;
   const encoded=dataUrl.slice(dataUrl.indexOf(',')+1),binary=atob(encoded),sourceBytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)sourceBytes[i]=binary.charCodeAt(i);
-  return await pdfjs.getDocument({data:sourceBytes,useSystemFonts:true}).promise;
+  const loadingTask=pdfjs.getDocument({data:sourceBytes,useSystemFonts:true});
+  try{return {document:await loadingTask.promise,destroy:()=>loadingTask.destroy()};}
+  catch(error){await loadingTask.destroy().catch(()=>{});throw error;}
 }
 async function renderPdfPage(page,scaleLimit,maxPixels){
   const base=page.getViewport({scale:1}),scale=Math.min(scaleLimit,Math.sqrt(maxPixels/(base.width*base.height))),viewport=page.getViewport({scale});
@@ -487,22 +489,26 @@ async function renderPdfPage(page,scaleLimit,maxPixels){
   return canvas;
 }
 async function showPdfPageChoices(dataUrl){
-  const source=await openPdf(dataUrl);if(source.numPages>8)throw new Error('This PDF has more than 8 pages. Save the relevant pages as a smaller PDF and try again.');
-  pdfPageCount=source.numPages;selectedPdfPage=1;pdfTitle='';const picker=$('pdf-page-picker'),choices=$('pdf-page-choices');choices.replaceChildren();picker.hidden=pdfPageCount<2;
-  for(let pageNumber=1;pageNumber<=pdfPageCount;pageNumber++){
-    const page=await source.getPage(pageNumber),base=page.getViewport({scale:1});if(pageNumber===1)pdfTitle=await readPdfTitle(page,base).catch(()=>'');
-    const canvas=await renderPdfPage(page,1.3,320_000),button=document.createElement('button'),preview=document.createElement('img'),label=document.createElement('span');
-    button.type='button';button.className='pdf-page-choice';button.dataset.pdfPage=String(pageNumber);button.setAttribute('aria-pressed',String(pageNumber===selectedPdfPage));
-    preview.alt='';preview.src=canvas.toDataURL('image/jpeg',.88);label.textContent=`Page ${pageNumber}`;button.append(preview,label);choices.append(button);page.cleanup();canvas.width=canvas.height=1;
-  }
-  source.destroy();
+  const source=await openPdf(dataUrl),pdf=source.document;if(pdf.numPages>8){await source.destroy();throw new Error('This PDF has more than 8 pages. Save the relevant pages as a smaller PDF and try again.');}
+  try{
+    pdfPageCount=pdf.numPages;selectedPdfPage=1;pdfTitle='';const picker=$('pdf-page-picker'),choices=$('pdf-page-choices');choices.replaceChildren();picker.hidden=pdfPageCount<2;
+    for(let pageNumber=1;pageNumber<=pdfPageCount;pageNumber++){
+      const page=await pdf.getPage(pageNumber),base=page.getViewport({scale:1});if(pageNumber===1)pdfTitle=await readPdfTitle(page,base).catch(()=>'');
+      const canvas=await renderPdfPage(page,1.3,320_000),button=document.createElement('button'),preview=document.createElement('img'),label=document.createElement('span');
+      button.type='button';button.className='pdf-page-choice';button.dataset.pdfPage=String(pageNumber);button.setAttribute('aria-pressed',String(pageNumber===selectedPdfPage));
+      preview.alt='';preview.src=canvas.toDataURL('image/jpeg',.88);label.textContent=`Page ${pageNumber}`;button.append(preview,label);choices.append(button);page.cleanup();canvas.width=canvas.height=1;
+    }
+  }finally{await source.destroy();}
 }
 async function preparePdfPageForHomr(dataUrl,pageNumber,enhance=true){
-  const source=await openPdf(dataUrl);if(source.numPages>8)throw new Error('This PDF has more than 8 pages. Save the relevant pages as a smaller PDF and try again.');
-  if(!Number.isInteger(pageNumber)||pageNumber<1||pageNumber>source.numPages)throw new Error('Choose a page from the uploaded PDF and try again.');
-  const page=await source.getPage(pageNumber),base=page.getViewport({scale:1});if(pageNumber===1)pdfTitle=await readPdfTitle(page,base).catch(()=>'');
-  const canvas=await renderPdfPage(page,Math.min(4,3600/Math.max(base.width,base.height)),12_000_000);if(enhance)enhanceCanvasContrast(canvas);
-  let jpeg=null;for(const quality of [.94,.9,.86,.82]){jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));if(jpeg&&jpeg.size<=4_500_000)break;}page.cleanup();source.destroy();canvas.width=canvas.height=1;
+  const source=await openPdf(dataUrl),pdf=source.document;if(pdf.numPages>8){await source.destroy();throw new Error('This PDF has more than 8 pages. Save the relevant pages as a smaller PDF and try again.');}
+  if(!Number.isInteger(pageNumber)||pageNumber<1||pageNumber>pdf.numPages){await source.destroy();throw new Error('Choose a page from the uploaded PDF and try again.');}
+  let jpeg=null;
+  try{
+    const page=await pdf.getPage(pageNumber),base=page.getViewport({scale:1});if(pageNumber===1)pdfTitle=await readPdfTitle(page,base).catch(()=>'');
+    const canvas=await renderPdfPage(page,Math.min(4,3600/Math.max(base.width,base.height)),12_000_000);if(enhance)enhanceCanvasContrast(canvas);
+    for(const quality of [.94,.9,.86,.82]){jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));if(jpeg&&jpeg.size<=4_500_000)break;}page.cleanup();canvas.width=canvas.height=1;
+  }finally{await source.destroy();}
   if(!jpeg)throw new Error(`Could not prepare PDF page ${pageNumber}.`);if(jpeg.size>4_500_000)throw new Error('The selected PDF page is too large to analyze. Save a smaller page or try another PDF.');
   return {data:await readAsDataURL(jpeg),mimeType:'image/jpeg'};
 }
