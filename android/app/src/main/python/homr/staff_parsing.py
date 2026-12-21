@@ -89,7 +89,10 @@ def center_image_on_canvas(
 ) -> NDArray:
     is_grayscale = image.ndim == 2 or (image.ndim == 3 and image.shape[2] == 1)
 
-    resized = cv2.resize(image, canvas_size)  # type: ignore
+    # OpenCV's Android 4.5.1 binding requires dsize to be a tuple. Desktop
+    # builds accept this NumPy array, but Android raises
+    # "new style getargs format but argument is not a tuple" during parsing.
+    resized = cv2.resize(image, (int(canvas_size[0]), int(canvas_size[1])))
 
     if is_grayscale:
         new_image = np.full(
